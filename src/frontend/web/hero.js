@@ -5,7 +5,6 @@ const K = 70;
 const C = 12.5;
 const SUB_STEPS = 4;
 
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
 
 function createPageEdgeTexture(verticalLines = false) {
@@ -42,7 +41,6 @@ function makeSubTexture(baseTex, box, sheetW, sheetH, maxAniso) {
 }
 
 function runIntroAnimations() {
-  if (reducedMotion) return;
   const wordmark = document.getElementById("hero-wordmark");
   const nav = document.querySelector(".hero-nav");
   const links = document.getElementById("hero-links");
@@ -76,9 +74,126 @@ function runIntroAnimations() {
   }
 }
 
-export async function initHeroScene({ getActiveUserId, onSelectMovie }) {
+function initCssFallbackHero({ items, sheetW, sheetH, updateHud, onSelectMovie }) {
   const canvas = document.getElementById("hero-canvas");
-  const fallback = document.getElementById("hero-webgl-fallback");
+  const cssStage = document.getElementById("hero-css-stage");
+  if (!cssStage) return { setHeroActive() {}, refreshScores: async () => {} };
+
+  if (canvas) canvas.classList.add("is-hidden");
+  cssStage.classList.remove("is-hidden");
+  cssStage.innerHTML = "";
+
+  const visibleCount = Math.min(items.length, 32);
+  const cards = [];
+
+  for (let i = visibleCount - 1; i >= 0; i -= 1) {
+    const item = items[i];
+    const [x, y, w, h] = item.box;
+    const sheetUrl = item.sheet === "A" ? "/assets/posters_sheet_a.webp" : "/assets/posters_sheet_b.webp";
+    const bgSizeX = (sheetW / w) * 100;
+    const bgSizeY = (sheetH / h) * 100;
+    const posX = (x / (sheetW - w)) * 100;
+    const posY = (y / (sheetH - h)) * 100;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "css-poster-card";
+    btn.setAttribute("aria-label", item.movie?.title || "Movie poster");
+    btn.style.setProperty("--spine", item.spine_color || "#2e4d66");
+    btn.style.backgroundImage = `url('${sheetUrl}')`;
+    btn.style.backgroundSize = `${bgSizeX.toFixed(4)}% ${bgSizeY.toFixed(4)}%`;
+    btn.style.backgroundPosition = `${posX.toFixed(4)}% ${posY.toFixed(4)}%`;
+
+    const rightPct = 2 + i * 3.15;
+    const bottomOffset = -18 + i * 7.2;
+    const baseScale = Math.max(0.58, 1.0 - i * 0.011);
+    btn.style.right = `${rightPct.toFixed(2)}vw`;
+    btn.style.bottom = `${bottomOffset.toFixed(1)}px`;
+    btn.style.zIndex = String(visibleCount - i);
+
+    const baseTransform = `rotateY(-24deg) scale(${baseScale.toFixed(3)})`;
+    btn.dataset.baseTransform = baseTransform;
+    btn.dataset.liftTransform = `translateY(-76px) translateZ(44px) rotateY(-18deg) scale(${(baseScale * 1.05).toFixed(3)})`;
+    btn.style.transform = `translateY(260px) ${baseTransform}`;
+
+    setTimeout(() => {
+      btn.style.transform = baseTransform;
+    }, 220 + (visibleCount - i) * 32);
+
+    btn.addEventListener("pointerenter", () => {
+      updateHud({ item });
+    });
+    btn.addEventListener("pointerleave", () => {
+      updateHud(null);
+    });
+    btn.addEventListener("click", () => {
+      onSelectMovie(item.movie.movie_id);
+    });
+
+    cssStage.appendChild(btn);
+    cards.push({ btn, item, slot: i });
+  }
+
+  let pointerX = -9999;
+  let lastMove = performance.now();
+  let active = true;
+
+  cssStage.addEventListener("pointermove", (e) => {
+    pointerX = e.clientX;
+    lastMove = performance.now();
+  });
+  cssStage.addEventListener("pointerleave", () => {
+    pointerX = -9999;
+  });
+
+  function waveTick(nowMs) {
+    requestAnimationFrame(waveTick);
+    if (!active) return;
+
+    let waveX = pointerX;
+    if (coarsePointer || nowMs - lastMove > 3500) {
+      const u = (Math.sin((nowMs / 1000) * 0.55) + 1) / 2;
+      waveX = window.innerWidth * (0.12 + 0.78 * u);
+    }
+
+    const spread = Math.max(window.innerWidth, window.innerHeight) * 0.095;
+    for (const c of cards) {
+      const rect = c.btn.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const dist = cx - waveX;
+      const influence = waveX > -1000 ? Math.exp(-(dist * dist) / (spread * spread)) : 0;
+      const lift = 82 * influence;
+      const z = 44 * influence;
+      const scale = Math.max(0.58, 1.0 - c.slot * 0.011) * (1 + 0.04 * influence);
+      c.btn.style.transform = `translateY(${(-lift).toFixed(1)}px) translateZ(${z.toFixed(1)}px) rotateY(${(-24 + 5 * influence).toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+    }
+  }
+  setTimeout(() => requestAnimationFrame(waveTick), 1200);
+
+  return {
+    setHeroActive(val) {
+      active = Boolean(val);
+      if (!active) updateHud(null);
+    },
+    async refreshScores(userId) {
+      try {
+        const res = await fetch(`/api/v1/posters?user_id=${encodeURIComponent(userId)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const bySlot = new Map((data.items || []).map((it) => [it.slot, it]));
+        cards.forEach((c) => {
+          const updated = bySlot.get(c.slot);
+          if (updated) c.item = updated;
+        });
+      } catch (err) {
+        console.warn("Could not refresh hero scores:", err);
+      }
+    },
+  };
+}
+
+export async function initHeroScene({ getActiveUserId, initialPosters, onSelectMovie }) {
+  const canvas = document.getElementById("hero-canvas");
   const hud = document.getElementById("hero-hover-hud");
   const hudKicker = document.getElementById("hud-kicker");
   const hudTitle = document.getElementById("hud-title");
@@ -87,41 +202,85 @@ export async function initHeroScene({ getActiveUserId, onSelectMovie }) {
 
   runIntroAnimations();
 
-  let posterData = null;
+  let activeHero = true;
+
+  function updateHud(book) {
+    if (!hud) return;
+    if (!book || !activeHero) {
+      hud.classList.add("is-hidden");
+      return;
+    }
+    const { item } = book;
+    const m = item.movie;
+    const genres = (m.genres || []).slice(0, 3).join(" · ") || "Catalogue";
+    hudKicker.textContent = `${m.year || "—"} · ${genres}`;
+    hudTitle.textContent = m.title;
+    hudCommunity.textContent = `MovieLens Avg: ★ ${Number(m.community_mean || 0).toFixed(2)} (${m.community_count || 0})`;
+    hudSvd.textContent = item.predicted_rating != null
+      ? `SVD Est: ★ ${Number(item.predicted_rating).toFixed(2)}`
+      : "SVD Est: ★ —";
+    hud.classList.remove("is-hidden");
+  }
+
   async function loadPostersMetadata(userId) {
     const res = await fetch(`/api/v1/posters?user_id=${encodeURIComponent(userId)}`);
     if (!res.ok) throw new Error("Failed to load poster manifest");
     return res.json();
   }
 
+  let posterData = initialPosters;
   try {
-    posterData = await loadPostersMetadata(getActiveUserId());
+    if (!posterData) {
+      posterData = await loadPostersMetadata(getActiveUserId());
+    }
   } catch (err) {
-    console.error(err);
-    if (fallback) fallback.classList.remove("is-hidden");
-    return { refreshScores: async () => {} };
+    console.error("Failed to fetch hero posters:", err);
+    return { setHeroActive() {}, refreshScores: async () => {} };
   }
+
+  const items = posterData.items || [];
+  const sheetW = posterData.sheet_width || 2336;
+  const sheetH = posterData.sheet_height || 1744;
 
   let renderer;
+  let sheetA;
+  let sheetB;
+
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const texLoader = new THREE.TextureLoader();
+    [sheetA, sheetB] = await Promise.all([
+      texLoader.loadAsync("/assets/posters_sheet_a.webp"),
+      texLoader.loadAsync("/assets/posters_sheet_b.webp"),
+    ]);
+    sheetA.colorSpace = THREE.SRGBColorSpace;
+    sheetB.colorSpace = THREE.SRGBColorSpace;
   } catch (err) {
-    console.warn("WebGL unavailable:", err);
-    if (fallback) fallback.classList.remove("is-hidden");
-    return { refreshScores: async () => {} };
+    console.warn("WebGL 3D renderer/textures unavailable, activating CSS 3D fallback:", err);
+    if (renderer) {
+      try {
+        renderer.dispose();
+      } catch (_) {}
+    }
+    return initCssFallbackHero({ items, sheetW, sheetH, updateHud, onSelectMovie });
   }
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environment = envTex;
-  scene.environmentIntensity = 0.55;
+
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+    scene.environmentIntensity = 0.55;
+  } catch (envErr) {
+    console.warn("RoomEnvironment PMREM skipped:", envErr);
+  }
 
   const keyLight = new THREE.DirectionalLight(0xfff3e4, 2.4);
   keyLight.position.set(-4, 6, 6);
@@ -131,7 +290,7 @@ export async function initHeroScene({ getActiveUserId, onSelectMovie }) {
   rimLight.position.set(6, 3, -4);
   scene.add(rimLight);
 
-  const ambientLight = new THREE.AmbientLight(0xffffff, 0.12);
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.22);
   scene.add(ambientLight);
 
   function computeFov() {
@@ -140,32 +299,19 @@ export async function initHeroScene({ getActiveUserId, onSelectMovie }) {
 
   const camera = new THREE.PerspectiveCamera(
     computeFov(),
-    window.innerWidth / window.innerHeight,
+    Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight),
     0.1,
     100
   );
   camera.position.set(3.6, 2.15, 7.4);
   camera.lookAt(-1.4, 0.05, -0.6);
 
-  const maxAniso = renderer.capabilities.getMaxAnisotropy();
-  const texLoader = new THREE.TextureLoader();
-
-  const [sheetA, sheetB] = await Promise.all([
-    texLoader.loadAsync("/assets/posters_sheet_a.webp"),
-    texLoader.loadAsync("/assets/posters_sheet_b.webp"),
-  ]);
-  sheetA.colorSpace = THREE.SRGBColorSpace;
-  sheetB.colorSpace = THREE.SRGBColorSpace;
-
+  const maxAniso = Math.max(1, renderer.capabilities.getMaxAnisotropy());
   const edgeHoriz = createPageEdgeTexture(false);
   const edgeVert = createPageEdgeTexture(true);
   const geometry = new THREE.BoxGeometry(1, 1.5, 0.2);
 
   const books = [];
-  const items = posterData.items || [];
-  const sheetW = posterData.sheet_width || 2336;
-  const sheetH = posterData.sheet_height || 1744;
-
   items.forEach((item, i) => {
     const baseSheet = item.sheet === "A" ? sheetA : sheetB;
     const coverTex = makeSubTexture(baseSheet, item.box, sheetW, sheetH, maxAniso);
@@ -186,7 +332,7 @@ export async function initHeroScene({ getActiveUserId, onSelectMovie }) {
     ];
 
     const mesh = new THREE.Mesh(geometry, materials);
-    mesh.position.y = reducedMotion ? 0 : -3.0;
+    mesh.position.y = -3.0;
     mesh.userData = { slot: i, item };
 
     const group = new THREE.Group();
@@ -200,47 +346,27 @@ export async function initHeroScene({ getActiveUserId, onSelectMovie }) {
       group,
       mesh,
       item,
-      y: reducedMotion ? 0 : -3.0,
+      y: -3.0,
       vy: 0,
       z: 0,
       vz: 0,
     });
   });
 
-  // Pointer & idle virtual cursor state
   let pointerX = -9999;
   let pointerY = -9999;
   let pointerInside = false;
   let lastPointerMoveMs = performance.now();
   let hoveredBook = null;
-  let activeHero = true;
 
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const projVec = new THREE.Vector3();
 
-  function updateHud(book) {
-    if (!hud) return;
-    if (!book || !activeHero) {
-      hud.classList.add("is-hidden");
-      return;
-    }
-    const { item } = book;
-    const m = item.movie;
-    const genres = (m.genres || []).slice(0, 3).join(" · ") || "Catalogue";
-    hudKicker.textContent = `${m.year || "—"} · ${genres}`;
-    hudTitle.textContent = m.title;
-    hudCommunity.textContent = `MovieLens Avg: ★ ${Number(m.community_mean || 0).toFixed(2)} (${m.community_count || 0})`;
-    hudSvd.textContent = item.predicted_rating != null
-      ? `SVD Est: ★ ${Number(item.predicted_rating).toFixed(2)}`
-      : "SVD Est: ★ —";
-    hud.classList.remove("is-hidden");
-  }
-
   function updateRaycast(clientX, clientY) {
     if (!activeHero) return;
-    ndc.x = (clientX / window.innerWidth) * 2 - 1;
-    ndc.y = -(clientY / window.innerHeight) * 2 + 1;
+    ndc.x = (clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+    ndc.y = -(clientY / Math.max(1, window.innerHeight)) * 2 + 1;
     raycaster.setFromCamera(ndc, camera);
     const meshes = books.map((b) => b.mesh);
     const hits = raycaster.intersectObjects(meshes, false);
@@ -280,7 +406,6 @@ export async function initHeroScene({ getActiveUserId, onSelectMovie }) {
 
   window.addEventListener("click", (e) => {
     if (!activeHero) return;
-    // Ignore clicks on nav, links, or dialogs
     if (e.target.closest(".hero-nav, .hero-links, dialog")) return;
     updateRaycast(e.clientX, e.clientY);
     if (hoveredBook) {
@@ -290,10 +415,10 @@ export async function initHeroScene({ getActiveUserId, onSelectMovie }) {
 
   window.addEventListener("resize", () => {
     camera.fov = computeFov();
-    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.aspect = Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight);
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
   });
 
   function projectMeshCenter(book) {
@@ -320,12 +445,11 @@ export async function initHeroScene({ getActiveUserId, onSelectMovie }) {
     prevMs = nowMs;
     const elapsed = (nowMs - startMs) / 1000;
 
-    // Virtual sweep on coarse pointers or after 4s of pointer inactivity
     let waveX = pointerX;
     let waveY = pointerY;
     let waveActive = pointerInside;
 
-    if (!reducedMotion && (coarsePointer || nowMs - lastPointerMoveMs > 4000)) {
+    if (coarsePointer || nowMs - lastPointerMoveMs > 3500) {
       if (books.length >= 30) {
         const p29 = projectMeshCenter(books[29]);
         const p1 = projectMeshCenter(books[1]);
@@ -346,9 +470,9 @@ export async function initHeroScene({ getActiveUserId, onSelectMovie }) {
       let targetY = -3.0;
       let targetZ = 0.0;
 
-      if (reducedMotion || elapsed > introGate) {
+      if (elapsed > introGate) {
         let influence = 0;
-        if (waveActive && !reducedMotion) {
+        if (waveActive) {
           const { sx, sy } = projectMeshCenter(b);
           const dx = sx - waveX;
           const dy = (sy - waveY) * 0.55;
@@ -358,17 +482,11 @@ export async function initHeroScene({ getActiveUserId, onSelectMovie }) {
         targetZ = targetY * 0.35;
       }
 
-      if (reducedMotion) {
-        b.y = targetY;
-        b.z = targetZ;
-        b.vy = 0;
-      } else {
-        for (let s = 0; s < SUB_STEPS; s += 1) {
-          b.vy += ((targetY - b.y) * K - b.vy * C) * stepDt;
-          b.y += b.vy * stepDt;
-          b.vz += ((targetZ - b.z) * K - b.vz * C) * stepDt;
-          b.z += b.vz * stepDt;
-        }
+      for (let s = 0; s < SUB_STEPS; s += 1) {
+        b.vy += ((targetY - b.y) * K - b.vy * C) * stepDt;
+        b.y += b.vy * stepDt;
+        b.vz += ((targetZ - b.z) * K - b.vz * C) * stepDt;
+        b.z += b.vz * stepDt;
       }
 
       b.mesh.position.y = b.y;

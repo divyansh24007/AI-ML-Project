@@ -281,6 +281,57 @@ select:focus-visible {
   display: block;
 }
 
+.hero-css-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: auto;
+  overflow: hidden;
+  perspective: 1400px;
+}
+
+.css-poster-card {
+  position: absolute;
+  bottom: -26px;
+  width: clamp(135px, 13.5vw, 230px);
+  aspect-ratio: 2 / 3;
+  border-radius: 3px;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  transform-style: preserve-3d;
+  background-color: #0e1015;
+  background-repeat: no-repeat;
+  box-shadow: -14px 18px 34px rgba(0, 0, 0, 0.86), 0 0 0 1px rgba(255, 255, 255, 0.12);
+  transition: transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.42s ease;
+  will-change: transform;
+}
+
+.css-poster-card::before {
+  content: "";
+  position: absolute;
+  left: -12px;
+  top: 2px;
+  width: 12px;
+  height: calc(100% - 4px);
+  background: var(--spine, #223344);
+  transform-origin: right center;
+  transform: rotateY(-76deg);
+  filter: brightness(0.68);
+}
+
+.css-poster-card::after {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 2px;
+  right: 0;
+  height: 10px;
+  background: repeating-linear-gradient(90deg, #efe7d6 0 2px, #d8ceb9 2px 4px);
+  transform-origin: bottom center;
+  transform: rotateX(76deg);
+}
+
 .hero-hover-hud {
   position: fixed;
   left: 2.2vw;

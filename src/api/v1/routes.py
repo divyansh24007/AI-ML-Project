@@ -85,33 +85,40 @@ def get_posters(user_id: int | None = Query(default=None, ge=1)) -> dict[str, An
     order = manifest.get("order") or list(range(len(posters_by_index)))
 
     movie_lookup = ds.movies.set_index("movieId")
-    items = []
+    selected_entries = []
     for slot, idx in enumerate(order):
         meta = posters_by_index.get(int(idx))
         if not meta:
             continue
         movie_id = int(meta["movie_id"])
-        if movie_id not in movie_lookup.index:
-            continue
+        if movie_id in movie_lookup.index:
+            selected_entries.append((slot, int(idx), meta, movie_id))
+
+    svd_scores_map: dict[int, float] = {}
+    actual_map: dict[int, float] = {}
+    if user_id is not None and selected_entries:
+        candidate_ids = np.array([entry[3] for entry in selected_entries], dtype=np.int64)
+        raw_scores, _, _ = bundle["svd"].score_user_candidates(int(user_id), candidate_ids)
+        clipped = np.clip(raw_scores, RATING_MIN, RATING_MAX)
+        svd_scores_map = {int(mid): round(float(score), 2) for mid, score in zip(candidate_ids, clipped)}
+        user_rows = ds.ratings[ds.ratings["userId"] == int(user_id)]
+        if not user_rows.empty:
+            actual_map = {int(r.movieId): float(r.rating) for r in user_rows[["movieId", "rating"]].itertuples(index=False)}
+
+    items = []
+    for slot, idx, meta, movie_id in selected_entries:
         row = movie_lookup.loc[movie_id].to_dict()
         row["movieId"] = movie_id
         rec = row_to_movie_record(row)
-        predicted = None
-        actual = None
-        if user_id is not None:
-            pred_res = predict_user_movie(bundle, user_id, row, ratings=ds.ratings, model_name="Matrix Factorization (SVD)")
-            if pred_res.ok and pred_res.value is not None:
-                predicted = round(float(pred_res.value.estimate), 2)
-                actual = pred_res.value.actual_rating
         items.append({
             "slot": slot,
-            "index": int(idx),
+            "index": idx,
             "sheet": meta["sheet"],
             "box": meta["box"],
             "spine_color": meta["spine_color"],
             "movie": _movie_record_to_dict(rec),
-            "predicted_rating": predicted,
-            "actual_rating": actual,
+            "predicted_rating": svd_scores_map.get(movie_id),
+            "actual_rating": actual_map.get(movie_id),
         })
 
     return {

@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CineRate — 3D Movie Poster Showcase &amp; Rating Intelligence</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23b8a58a'/%3E%3Crect x='10' y='6' width='7' height='20' rx='1' fill='%2316120d'/%3E%3C/svg%3E"
+  />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -13,12 +18,12 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        "three": "/static/vendor/three/three.module.js",
+        "three/addons/": "/static/vendor/three/addons/"
       }
     }
   </script>
-  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/styles.css?v=4" />
 </head>
 <body class="mode-hero">
   <!-- =========================================================
@@ -77,6 +82,7 @@
     </div>
 
     <canvas id="hero-canvas" class="hero-canvas" aria-label="Interactive 3D row of 32 movie posters"></canvas>
+    <div id="hero-css-stage" class="hero-css-stage is-hidden" aria-label="Interactive row of 32 movie posters"></div>
 
     <!-- Unobtrusive cinema HUD pill when hovering a 3D movie poster -->
     <div id="hero-hover-hud" class="hero-hover-hud is-hidden" aria-live="polite">
@@ -88,12 +94,6 @@
         <span id="hud-svd" class="hud-svd">SVD Est: ★ —</span>
       </div>
       <div class="hud-cta">Click poster to open predictor →</div>
-    </div>
-
-    <!-- Fallback status if WebGL fails -->
-    <div id="hero-webgl-fallback" class="hero-fallback is-hidden" role="status">
-      <p>Interactive 3D WebGL view unavailable in this browser. Open the CineRate Studio below.</p>
-      <button type="button" class="nav-pill" data-open-tab="predictor">Open CineRate Studio</button>
     </div>
   </section>
 
@@ -374,7 +374,7 @@
     </div>
   </dialog>
 
-  <script type="module" src="/static/hero.js"></script>
-  <script type="module" src="/static/app.js"></script>
+  <script type="module" src="/static/hero.js?v=4"></script>
+  <script type="module" src="/static/app.js?v=4"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import { initHeroScene } from "/static/hero.js";
+import { initHeroScene } from "/static/hero.js?v=4";
 
 function esc(value) {
   return String(value ?? "")
@@ -583,20 +583,33 @@ async function loadEvaluation() {
 
 async function bootstrap() {
   try {
-    const [usersRes, postersRes, insightsPreview] = await Promise.all([
+    const postersPromise = apiGet(`/api/v1/posters?user_id=${state.userId}`);
+    const heroPromise = postersPromise.then((postersRes) => {
+      state.sheetW = postersRes.sheet_width || 2336;
+      state.sheetH = postersRes.sheet_height || 1744;
+      (postersRes.items || []).forEach((it) => {
+        state.posterManifestByMovieId.set(Number(it.movie.movie_id), it);
+      });
+      return initHeroScene({
+        getActiveUserId: () => state.userId,
+        initialPosters: postersRes,
+        onSelectMovie: async (movieId) => {
+          showWorkspace("predictor");
+          await runPrediction(movieId);
+        },
+      });
+    });
+
+    const [usersRes, insightsPreview, heroController] = await Promise.all([
       apiGet("/api/v1/users"),
-      apiGet(`/api/v1/posters?user_id=${state.userId}`),
       apiGet("/api/v1/insights"),
+      heroPromise,
       loadUserProfile(state.userId),
     ]);
 
+    state.heroController = heroController;
     state.userIds = usersRes.user_ids || [1];
     state.featuredUsers = usersRes.featured_user_ids || [1];
-    state.sheetW = postersRes.sheet_width || 2336;
-    state.sheetH = postersRes.sheet_height || 1744;
-    (postersRes.items || []).forEach((it) => {
-      state.posterManifestByMovieId.set(Number(it.movie.movie_id), it);
-    });
 
     // Populate user selectors
     const optionsHtml = state.userIds.map((id) => `<option value="${id}">User #${id}</option>`).join("");
@@ -620,14 +633,6 @@ async function bootstrap() {
     });
 
     await runPrediction(state.selectedMovieId);
-
-    state.heroController = await initHeroScene({
-      getActiveUserId: () => state.userId,
-      onSelectMovie: async (movieId) => {
-        showWorkspace("predictor");
-        await runPrediction(movieId);
-      },
-    });
   } catch (err) {
     console.error("Initialization error:", err);
     showAlert(`Startup issue: ${err.message}`);

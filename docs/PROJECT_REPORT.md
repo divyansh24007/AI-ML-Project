@@ -1,79 +1,78 @@
 # Movie Rating Prediction Using Machine Learning (CineRate)
 
 ## Abstract
-CineRate is an academic Statistical Machine Learning prototype built on the GroupLens **MovieLens latest-small** dataset. It validates and integrates anonymised user ratings, movie metadata, release years, genres, IMDb/TMDb link mappings, and community tags, and evaluates four models: **Global Mean Baseline**, **Ridge Regression**, **Random Forest Regressor**, and **Regularized Biased Matrix Factorization (SVD)**. On the primary 80/20 random rating-level split (`seed=42`, `20,168` test rows), Ridge Regression achieves the lowest rating RMSE (`0.8671`, MAE `0.6667`, R² `0.3092`), while Biased Matrix Factorization (SVD) delivers nearly identical rating accuracy (RMSE `0.8729`, MAE `0.6687`, R² `0.2998`) alongside true user×item latent interactions required for personalized recommendations. Secondary chronological (`temporal_80_20`) and cold-user (`cold_user_80_20`) benchmarks demonstrate the impact of temporal drift and unseen-user degradation. An interactive FastAPI web application pairs a Folio-inspired Three.js r160 3D movie-poster hero with search, prediction comparison, personalized SVD recommendations, EDA, and model diagnostics.
+CineRate is an academic Statistical Machine Learning application built on GroupLens **MovieLens latest-small** paired with a curated **Bollywood Cinema** supplement (`data/bollywood/`). It validates and integrates anonymised ratings, movie metadata, release years, genres, IMDb/TMDb link mappings, and community tags, and evaluates four models: **Global Mean Baseline**, **Ridge Regression**, **Random Forest Regressor**, and **Regularized Biased Matrix Factorization (SVD)**. On the primary 80/20 random rating-level split (`seed=42`, `20,452` test rows), Ridge Regression achieves the lowest rating RMSE (`0.8676`, MAE `0.6666`, R² `0.3038`), while Biased Matrix Factorization (SVD) delivers nearly identical rating accuracy (`RMSE 0.8697`, MAE `0.6655`, R² `0.3005`) plus 20D item factor similarity (`similar_items()`). Secondary chronological (`temporal_80_20`) and cold-user (`cold_user_80_20`) benchmarks quantify temporal drift and unseen-user degradation. An interactive FastAPI web application pairs a vendored Three.js r160 3D showcase of 32 Global & Bollywood posters with realistic neutral-audience predictions, model explanations, SVD similarity matching, and filterable discovery.
 
 ---
 
 ## 1. Problem Identification
-Movie ratings are subjective and depend on both general title quality and individual taste. Formulated as a regression and personalized ranking task, the objective is to predict a user's numerical rating on the MovieLens `0.5–5.0` half-star scale and rank unseen films tailored to each user profile.
+Movie ratings blend consensus film quality, era, and genre appeal. Naive averages fail when rating counts are small, whereas injecting skewed individual user biases into a public predictor pushes popular classics artificially toward `5.00 / 5.0`. Formulated as a regression and similarity task, CineRate predicts realistic neutral-audience ratings on the `0.5–5.0` scale across Global and Bollywood cinema while maintaining zero target leakage.
 
 ## 2. Objectives
-- Acquire and validate a documented, real-world user–movie ratings dataset (`MovieLens latest-small`).
-- Integrate ratings with movie metadata (`title`, `genres`, extracted release `year`), link mappings (`imdbId`, `tmdbId`), and community tags (`tags.csv`).
-- Enforce zero target leakage across preprocessing, feature engineering, and factorization.
-- Compare additive linear models, tree ensembles, and latent-factor collaborative filtering using MAE, RMSE, and R² across primary and secondary splits.
-- Deliver an interactive 3D showcase and studio web application with transparent provenance labels.
+- Integrate and validate a real-world ratings dataset (`MovieLens latest-small`) alongside a curated Bollywood cinema extension (`data/bollywood/`).
+- Enforce zero target leakage across preprocessing, leave-one-out history features, and alternating least squares factorization.
+- Replace user-biased prediction clamping (`5.00`) with realistic general-audience inference across **Ensemble Consensus**, **Biased SVD**, **Ridge**, **Random Forest**, and **Global Mean Baseline**.
+- Benchmark models rigorously on primary random (`80/20`) and secondary (`temporal_80_20`, `cold_user_80_20`) splits.
+- Deliver an interactive 3D showcase and Studio web app without user-profile gatekeeping.
 
 ## 3. Dataset and Data Source
-The system uses **MovieLens latest-small** (GroupLens Research), verified via `python main.py --check-data` (dataset SHA-256 `b98c08a7381fa8ed0f27cb5edbdeeafb74f9ea6e53efa6461af5b3f8ba528c16`):
-- `ratings.csv`: `100,836` valid ratings (`0` excluded), `610` unique anonymised users, `0.5–5.0` scale, UNIX timestamps.
-- `movies.csv`: `9,742` unique titles (`13` missing title years imputed with dataset median year), `19` genre categories.
-- `links.csv`: MovieLens `movieId` mapped to `imdbId` and `tmdbId`.
-- `tags.csv`: `3,683` community-contributed tag applications surfaced as descriptive metadata.
+Verified via `python main.py --check-data` (SHA-256 `01cecee786a1a32b7b75a6c9848335fa3b0c81c853c22c708dfa8a2e83aaf87b`):
+- **Primary Core:** GroupLens **MovieLens latest-small** (`9,742` base titles, `100,836` ratings, `610` anonymised users, `3,683` tags).
+- **Bollywood Supplement (`data/bollywood/`, curated synthetic supplement):** Adds `20` iconic Bollywood films (`movieId` `200001..200020`), enriches `5` existing MovieLens Bollywood titles (`73881` *3 Idiots*, `6776` *Lagaan*, `57183` *Taare Zameen Par*, `120138` *PK*, `171751` *Munna Bhai M.B.B.S.*), and provides `1,424` curated supplement ratings and `112` tags across `28` total Bollywood films.
+- **Merged Validated Dataset:** `102,259` valid ratings (`1` out-of-range row excluded from `102,260` raw rows), `9,762` unique movies (`13` missing years imputed with median), `19` genres, `3,795` tags.
 
-**Important scope rule:** IMDb IDs construct title-page links (`https://www.imdb.com/title/tt.../`). CineRate never scrapes IMDb and never claims live IMDb scores.
+**Important scope rule:** IMDb IDs construct title lookup links (`https://www.imdb.com/title/tt.../`). CineRate never scrapes IMDb and never claims live IMDb scores; `data/bollywood/` is explicitly disclosed as a curated extension.
 
-## 4. Methodology & Model Development
-1. **Validation & Cleaning (`src/db/dataset_loader.py`):** Validates CSV schemas, filters rating bounds (`0.5–5.0`), deduplicates `(userId, movieId)` keeping latest timestamp, parses release years, creates binary genre indicators, and computes a SHA-256 dataset fingerprint.
-2. **Leak-Free Splitting (`src/services/featurization.py`):** Splits ratings (`80/20`, `random_state=42`, `80,668` train / `20,168` test) **before** fitting encoders, scalers, leave-one-out history statistics, or SVD factors.
-3. **Models (`src/services/training.py`, `src/services/models/matrix_factorization.py`):**
-   - **Global Mean Baseline:** Predicts the training-set mean rating (`~3.5`).
-   - **Ridge Regression (`alpha=12.0`, `lsqr`):** One-hot encodes `userId` and `movieId` plus scaled `year` and 19 binary genre columns. Strong rating baseline, but strictly additive—unable to distinguish relative movie rankings across different users.
-   - **Random Forest Regressor (`n_estimators=100`, `max_depth=18`, `min_samples_leaf=3`):** Uses leakage-safe leave-one-out training history features (`user_history_mean`, `user_history_count`, `movie_history_mean`, `movie_history_count`), `year`, and genres.
-   - **Matrix Factorization (`BiasedSVDRecommender` via ALS):** Learns $\hat{r}_{ui} = \mu + b_u + b_i + \mathbf{p}_u \cdot \mathbf{q}_i$ ($K=20$, $\lambda_b=5.0$, $\lambda_f=8.0$, `16` iterations) strictly on training pairs, enabling genuine user-specific rankings and explicit cold-start fallbacks.
+## 4. Methodology & Realistic Audience Inference
+1. **Validation & Merging (`src/db/dataset_loader.py`):** Validates CSV schemas, filters rating bounds (`0.5–5.0`), deduplicates `(userId, movieId)` pairs, parses years, encodes `industry` (`Bollywood` vs `Global`), builds binary genre flags, and hashes the dataset.
+2. **Leak-Free Splitting (`src/services/featurization.py`):** Splits ratings (`80/20`, `random_state=42`, `81,807` train / `20,452` test) **before** fitting encoders, scalers, leave-one-out statistics, or SVD factors.
+3. **Neutral Audience Scoring (`src/services/prediction.py`):**
+   - **Biased SVD (`K=20`, ALS):** Learns $\hat{r}_{ui} = \mu + b_u + b_i + \mathbf{p}_u \cdot \mathbf{q}_i$, then evaluates audience consensus at the mean training user vector (`mean_user_bias_ + mean_user_factor_ · q_i`) and computes cosine similarity over $\mathbf{q}_i$.
+   - **Ridge Regression (`alpha=12.0`, `lsqr`):** Uses training `movieId`, scaled `year`, and 19 genres centered by the training `ridge_neutral_user_offset`.
+   - **Random Forest Regressor (`n_estimators=100`, `max_depth=18`):** Uses leave-one-out training history stats under neutral user priors (`global_mean`, `median_user_history_count`).
+   - **Ensemble Consensus:** Average of **SVD**, **Ridge**, and **Random Forest** predictions (e.g., *The Shawshank Redemption* `4.20`, *Dangal* `4.02`, *3 Idiots* `3.88`, *Inception* `3.86`).
 
 ---
 
-## 5. Measured Evaluation Results (`run_id: 20261130T171944Z`)
+## 5. Measured Evaluation Results (`run_id: 20261130T181632Z`)
 
-### Primary Benchmark — 80/20 Random Rating Split (`seed=42`, `20,168` Test Samples)
+### Primary Benchmark — 80/20 Random Rating Split (`seed=42`, `20,452` Test Samples)
 
-| Model | MAE ↓ | RMSE ↓ | R² ↑ | Personalizes Ranking? |
+| Model | MAE ↓ | RMSE ↓ | R² ↑ | Latent Similarity |
 |---|---:|---:|---:|---|
-| **Ridge Regression** | `0.6667` | `0.8671` | `0.3092` | No (additive bias) |
-| **Matrix Factorization (SVD)** | `0.6687` | `0.8729` | `0.2998` | **Yes (20 latent factors)** |
-| **Random Forest Regressor** | `0.6858` | `0.8954` | `0.2633` | No |
-| **Global Mean Baseline** | `0.8253` | `1.0432` | `-0.0000` | No |
+| **Ridge Regression** | `0.6666` | `0.8676` | `0.3038` | No |
+| **Matrix Factorization (SVD)** | `0.6655` | `0.8697` | `0.3005` | **Yes (20D ALS)** |
+| **Random Forest Regressor** | `0.6854` | `0.8907` | `0.2663` | No |
+| **Global Mean Baseline** | `0.8237` | `1.0398` | `-0.0000` | No |
 
 ### Secondary Benchmarks — Temporal & Cold-User Generalization
 
 | Split Kind | Model | MAE ↓ | RMSE ↓ | R² ↑ | Test Samples |
 |---|---|---:|---:|---:|---:|
-| `temporal_80_20` | **Ridge Regression** | `0.7937` | `1.0157` | `0.1125` | 20,167 |
-| `temporal_80_20` | **Matrix Factorization (SVD)** | `0.7909` | `1.0183` | `0.1079` | 20,167 |
-| `temporal_80_20` | **Random Forest Regressor** | `0.8142` | `1.0211` | `0.1030` | 20,167 |
-| `temporal_80_20` | **Global Mean Baseline** | `0.8540` | `1.0787` | `-0.0010` | 20,167 |
-| `cold_user_80_20` | **Ridge Regression** | `0.7087` | `0.9179` | `0.1595` | 18,572 |
-| `cold_user_80_20` | **Matrix Factorization (SVD)** | `0.7305` | `0.9368` | `0.1246` | 18,572 |
-| `cold_user_80_20` | **Global Mean Baseline** | `0.8062` | `1.0089` | `-0.0153` | 18,572 |
-| `cold_user_80_20` | **Random Forest Regressor** | `0.8982` | `1.0991` | `-0.2050` | 18,572 |
+| `temporal_80_20` | **Ridge Regression** | `0.7956` | `1.0131` | `0.1031` | 20,452 |
+| `temporal_80_20` | **Matrix Factorization (SVD)** | `0.7955` | `1.0175` | `0.0953` | 20,452 |
+| `temporal_80_20` | **Global Mean Baseline** | `0.8483` | `1.0698` | `-0.0001` | 20,452 |
+| `temporal_80_20` | **Random Forest Regressor** | `0.8595` | `1.0745` | `-0.0089` | 20,452 |
+| `cold_user_80_20` | **Ridge Regression** | `0.7072` | `0.9158` | `0.1601` | 18,846 |
+| `cold_user_80_20` | **Matrix Factorization (SVD)** | `0.7284` | `0.9343` | `0.1258` | 18,846 |
+| `cold_user_80_20` | **Global Mean Baseline** | `0.8034` | `1.0068` | `-0.0152` | 18,846 |
+| `cold_user_80_20` | **Random Forest Regressor** | `0.8578` | `1.0459` | `-0.0956` | 18,846 |
 
 **Key findings:**
-1. Under the random split, Ridge and SVD both reduce RMSE by ~`0.17` stars (~`16–17%`) over the Global Mean Baseline and explain ~`30–31%` of rating variance.
-2. Under chronological evaluation (`temporal_80_20`), RMSE rises to `~1.016–1.021` across all models, demonstrating real preference/catalogue drift over time (with SVD slightly leading in MAE at `0.7909`).
-3. Under completely unseen users (`cold_user_80_20`), Random Forest drops below the Global Mean Baseline (`R² = -0.2050`) because its tree splits rely heavily on `user_history_mean`/`count`, whereas Ridge (`0.9179`) and SVD (`0.9368`) fall back cleanly to item biases.
+1. Under the random split, Ridge (`0.8676` RMSE) and SVD (`0.8697` RMSE, lowest MAE at `0.6655`) both cut error by ~`0.17` stars (~`16.5%`) over the Global Mean Baseline and explain ~`30%` of variance.
+2. Under `temporal_80_20`, RMSE increases to `~1.013–1.075` across models, demonstrating real temporal catalogue/taste drift (with Ridge and SVD outperforming Random Forest and Baseline).
+3. Under `cold_user_80_20` (`18,846` test samples), Random Forest drops below the Global Mean Baseline (`RMSE 1.0459, R² -0.0956`) because tree splits depend heavily on `user_history_mean`/`count`, whereas Ridge (`0.9158`) and SVD (`0.9343`) fall back cleanly to item quality biases.
 
 ---
 
 ## 6. Application Workflow & Diagnostic Artifacts
-- **3D Showcase (`/`):** Three.js r160 WebGL hero displaying 32 interactive movie poster cases on local `2336 × 1744` `.webp` sheets with spring-physics hover waves and click-to-predict routing.
-- **CineRate Studio:** Search by title/ID/IMDb ID, compare all 4 model estimates with historical user ratings, explore SVD recommendations (`For You`), inspect EDA tables/charts, and review evaluation plots saved in `outputs/` (`model_comparison.png`, `actual_vs_predicted.png`, `residual_distribution.png`, `feature_importance.png`, `rating_distribution.png`, `average_rating_by_genre.png`, `most_rated_movies.png`).
+- **3D Showcase (`/`):** Vendored Three.js r160 WebGL hero displaying 32 interactive Global & Bollywood poster cases with spring wave Hover HUD (`ML Consensus` & `Dataset Avg`) and `/` Spotlight search.
+- **CineRate Studio:** Debounced live Predictor with Bollywood & Global quick picks, verdict gauge, 5-model explanations, and SVD Similar Movies; `Discover & Rank` by Industry/Genre/Era; `Data & Insights` with `Bollywood Cinema Highlights`; and `Model Evaluation` displaying 7 diagnostic Matplotlib/Seaborn plots in `outputs/`.
 
 ## 7. Limitations & Future Scope
-- Small-scale historical dataset (`100k` ratings, `610` anonymous users); not representative of all viewers.
-- Cold-start users/movies have no learned SVD latent vectors and rely on bias fallbacks.
-- Future Phase 2 work includes hybrid tag/genre content features for cold-start personalization, live TMDb/OMDb metadata integration, and ranking metrics (`NDCG@K`, `Recall@K`).
+- Small-scale academic corpus (`102,259` ratings; Bollywood supplement is curated synthetic data for academic representation).
+- Unseen titles without ratings fall back honestly to the global training mean (`is_fallback=True`).
+- Future work includes larger regional catalogues, TF-IDF plot/tag hybrid embeddings for zero-rating titles, and MovieLens 25M/32M scaling.
 
 ## References
 1. Harper, F. M., & Konstan, J. A. (2015). *The MovieLens Datasets: History and Context.* ACM TiiS, 5(4). https://doi.org/10.1145/2827872

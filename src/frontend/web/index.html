@@ -23,7 +23,7 @@
       }
     }
   </script>
-  <link rel="stylesheet" href="/static/styles.css?v=4" />
+  <link rel="stylesheet" href="/static/styles.css?v=5" />
 </head>
 <body class="mode-hero">
   <!-- =========================================================
@@ -37,7 +37,7 @@
         </span>
         <span class="brand-copy">
           <span class="brand-name">CineRate</span>
-          <span class="brand-sub">movie intelligence</span>
+          <span class="brand-sub">cinema ml studio</span>
         </span>
       </a>
 
@@ -46,8 +46,11 @@
           <span>Predictor</span>
           <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
         </button>
-        <button type="button" class="nav-item" data-open-tab="for-you">
-          <span>For You</span>
+        <button type="button" class="nav-item" data-open-tab="discover">
+          <span>Discover</span>
+        </button>
+        <button type="button" class="nav-item" data-open-industry="Bollywood">
+          <span>Bollywood</span>
         </button>
         <button type="button" class="nav-item" data-open-tab="insights">
           <span>Insights</span>
@@ -59,25 +62,27 @@
       </div>
 
       <div class="nav-right">
-        <button type="button" class="nav-user" id="hero-user-btn" title="Switch MovieLens user profile">
-          Profile #<span id="hero-user-id">1</span>
+        <button type="button" class="nav-search-btn" id="hero-search-btn" title="Quick search movie (Ctrl+K)">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.8" /><path d="M10.8 10.8L14 14" /></svg>
+          <span>Search</span>
+          <kbd>/</kbd>
         </button>
         <button type="button" class="nav-pill" data-open-tab="predictor">
-          Start predicting
+          Open Predictor
         </button>
       </div>
     </nav>
 
     <h1 class="hero-wordmark" id="hero-wordmark">CineRate</h1>
 
-    <div class="hero-links" id="hero-links" aria-label="Browse curated genres">
-      <button type="button" class="genre-link" data-genre="All">Top Rated</button>
+    <div class="hero-links" id="hero-links" aria-label="Browse curated genres and industries">
+      <button type="button" class="genre-link" data-genre="All">All Movies</button>
+      <button type="button" class="genre-link genre-highlight" data-open-industry="Bollywood">Bollywood</button>
       <button type="button" class="genre-link" data-genre="Sci-Fi">Sci-Fi</button>
       <button type="button" class="genre-link" data-genre="Drama">Drama</button>
       <button type="button" class="genre-link" data-genre="Thriller">Thriller</button>
       <button type="button" class="genre-link" data-genre="Crime">Crime</button>
       <button type="button" class="genre-link" data-genre="Animation">Animation</button>
-      <button type="button" class="genre-link" data-genre="Film-Noir">Film-Noir</button>
       <button type="button" class="genre-link" data-open-tab="about">Methodology</button>
     </div>
 
@@ -86,21 +91,28 @@
 
     <!-- Unobtrusive cinema HUD pill when hovering a 3D movie poster -->
     <div id="hero-hover-hud" class="hero-hover-hud is-hidden" aria-live="polite">
-      <div class="hud-kicker" id="hud-kicker">1994 · Crime · Drama</div>
+      <div class="hud-top">
+        <span class="hud-industry" id="hud-industry">Global</span>
+        <span class="hud-kicker" id="hud-kicker">1994 · Crime · Drama</span>
+      </div>
       <div class="hud-title" id="hud-title">Shawshank Redemption, The</div>
       <div class="hud-scores">
-        <span id="hud-community">MovieLens Avg: ★ 4.43 (317)</span>
+        <span id="hud-ml" class="hud-svd">ML Estimate: ★ —</span>
         <span class="hud-dot">·</span>
-        <span id="hud-svd" class="hud-svd">SVD Est: ★ —</span>
+        <span id="hud-community">Dataset Avg: ★ 4.43 (317)</span>
       </div>
-      <div class="hud-cta">Click poster to open predictor →</div>
+      <div class="hud-cta">Click poster to analyze model breakdown →</div>
+    </div>
+
+    <div class="hero-hint-pill" aria-hidden="true">
+      Move cursor across 3D posters · Press <kbd>/</kbd> to search Hollywood &amp; Bollywood
     </div>
   </section>
 
   <!-- =========================================================
        STAGE 2: CINERATE STUDIO WORKSPACE
        ========================================================= -->
-  <main id="workspace-stage" class="workspace-stage is-hidden" aria-label="CineRate ML Workspace">
+  <main id="workspace-stage" class="workspace-stage is-hidden" aria-label="CineRate ML Studio">
     <header class="ws-topbar">
       <div class="ws-topbar-left">
         <button type="button" class="ws-back-btn" id="back-to-hero-btn">
@@ -110,136 +122,154 @@
           <span class="brand-tile brand-tile-sm" aria-hidden="true"><span class="brand-bar"></span></span>
           <div>
             <strong>CineRate Studio</strong>
-            <span class="ws-brand-sub">MovieLens latest-small · Academic ML Prototype</span>
+            <span class="ws-brand-sub">MovieLens + Curated Bollywood · Realistic ML Predictions</span>
           </div>
         </div>
       </div>
 
       <nav class="ws-tabs" role="tablist" aria-label="Workspace views">
         <button type="button" role="tab" class="ws-tab is-active" data-tab="predictor" aria-selected="true">Movie Predictor</button>
-        <button type="button" role="tab" class="ws-tab" data-tab="for-you" aria-selected="false">For You</button>
+        <button type="button" role="tab" class="ws-tab" data-tab="discover" aria-selected="false">Discover &amp; Rank</button>
         <button type="button" role="tab" class="ws-tab" data-tab="insights" aria-selected="false">Data &amp; Insights</button>
         <button type="button" role="tab" class="ws-tab" data-tab="evaluation" aria-selected="false">Model Evaluation</button>
         <button type="button" role="tab" class="ws-tab" data-tab="about" aria-selected="false">About &amp; Scope</button>
       </nav>
 
-      <div class="ws-profile-controls">
-        <label for="user-select" class="sr-only">MovieLens User ID</label>
-        <div class="profile-picker">
-          <span class="profile-label">User Profile</span>
-          <select id="user-select" aria-label="MovieLens User ID"></select>
-        </div>
+      <div class="ws-topbar-right">
+        <span class="badge badge-neutral" id="studio-dataset-badge">9,762 Movies · 28 Bollywood</span>
       </div>
     </header>
 
     <div class="ws-container">
-      <!-- Persistent Anonymous Profile Strip -->
-      <section class="profile-strip" id="profile-strip" aria-label="Selected MovieLens user summary">
-        <div class="profile-strip-main">
-          <span class="badge badge-neutral">Anonymous MovieLens ID</span>
-          <strong id="profile-heading">User #1</strong>
-          <span id="profile-stats-text" class="muted">Loading historical profile summary…</span>
-        </div>
-        <div class="profile-strip-genres" id="profile-genres"></div>
-      </section>
-
-      <!-- Global inline alert banner -->
       <div id="ws-alert" class="ws-alert is-hidden" role="alert"></div>
 
       <!-- TAB 1: MOVIE PREDICTOR -->
       <section id="panel-predictor" class="ws-panel" role="tabpanel">
-        <div class="panel-header">
+        <div class="panel-header panel-header-split">
           <div>
-            <h2>Find a Movie &amp; Predict Rating</h2>
+            <h2>Movie Rating Predictor</h2>
             <p class="muted">
-              Search the local MovieLens catalogue by title, MovieLens ID, or linked IMDb ID (e.g., <code>tt0111161</code>).
-              Model estimates are separate from historical MovieLens community averages.
+              Search any Hollywood, World Cinema, or Bollywood movie by title, MovieLens ID, tag, or IMDb ID (e.g., <code>tt1187043</code>).
+              Compare realistic audience-level ML estimates without artificial user-profile bias.
             </p>
           </div>
         </div>
 
-        <form id="search-form" class="search-bar" role="search">
-          <label for="search-input" class="sr-only">Search movies</label>
-          <input
-            id="search-input"
-            type="text"
-            placeholder="Search title, MovieLens ID (318), or IMDb ID (tt0111161)…"
-            autocomplete="off"
-          />
-          <label for="model-select" class="sr-only">Prediction model</label>
-          <select id="model-select" aria-label="Prediction model">
-            <option value="Matrix Factorization (SVD)">Matrix Factorization (SVD) · Personalized</option>
-            <option value="Ridge Regression">Ridge Regression · Best RMSE</option>
-            <option value="Random Forest Regressor">Random Forest Regressor</option>
-            <option value="Global Mean Baseline">Global Mean Baseline</option>
-          </select>
-          <button type="submit" class="btn-primary">Search &amp; Predict</button>
-        </form>
+        <div class="search-shell">
+          <form id="search-form" class="search-bar" role="search">
+            <div class="search-input-wrap">
+              <label for="search-input" class="sr-only">Search movies</label>
+              <input
+                id="search-input"
+                type="text"
+                placeholder="Search title (3 Idiots, Dangal, Inception), tag, ID, or IMDb ID…"
+                autocomplete="off"
+              />
+              <div id="live-autocomplete" class="live-autocomplete is-hidden" role="listbox" aria-label="Instant movie suggestions"></div>
+            </div>
 
-        <div class="quick-picks" aria-label="Quick sample movies">
-          <span class="muted">Quick picks:</span>
-          <button type="button" class="chip" data-quick-id="318">The Shawshank Redemption</button>
-          <button type="button" class="chip" data-quick-id="2571">The Matrix</button>
-          <button type="button" class="chip" data-quick-id="79132">Inception</button>
-          <button type="button" class="chip" data-quick-id="5618">Spirited Away</button>
-          <button type="button" class="chip" data-quick-id="858">The Godfather</button>
-          <button type="button" class="chip" data-quick-id="1">Toy Story</button>
+            <label for="search-industry" class="sr-only">Industry filter</label>
+            <select id="search-industry" aria-label="Industry filter">
+              <option value="All">All Cinema</option>
+              <option value="Bollywood">Bollywood</option>
+              <option value="Global">Hollywood / Global</option>
+            </select>
+
+            <label for="model-select" class="sr-only">Prediction model</label>
+            <select id="model-select" aria-label="Prediction model">
+              <option value="Ensemble Consensus">Ensemble Consensus (Recommended)</option>
+              <option value="Matrix Factorization (SVD)">Matrix Factorization (SVD)</option>
+              <option value="Ridge Regression">Ridge Regression · Best RMSE</option>
+              <option value="Random Forest Regressor">Random Forest Regressor</option>
+              <option value="Global Mean Baseline">Global Mean Baseline</option>
+            </select>
+
+            <button type="submit" class="btn-primary">Analyze &amp; Predict</button>
+          </form>
+
+          <div class="quick-picks-groups">
+            <div class="quick-picks">
+              <span class="qp-label">Bollywood:</span>
+              <button type="button" class="chip chip-bolly" data-quick-id="73881">3 Idiots (2009)</button>
+              <button type="button" class="chip chip-bolly" data-quick-id="200001">Dangal (2016)</button>
+              <button type="button" class="chip chip-bolly" data-quick-id="200002">DDLJ (1995)</button>
+              <button type="button" class="chip chip-bolly" data-quick-id="200005">Andhadhun (2018)</button>
+              <button type="button" class="chip chip-bolly" data-quick-id="200003">Sholay (1975)</button>
+            </div>
+            <div class="quick-picks">
+              <span class="qp-label">Global Icons:</span>
+              <button type="button" class="chip" data-quick-id="318">The Shawshank Redemption</button>
+              <button type="button" class="chip" data-quick-id="2571">The Matrix</button>
+              <button type="button" class="chip" data-quick-id="79132">Inception</button>
+              <button type="button" class="chip" data-quick-id="5618">Spirited Away</button>
+              <button type="button" class="chip" data-quick-id="1">Toy Story</button>
+            </div>
+          </div>
         </div>
 
         <div id="search-matches" class="search-matches is-hidden" aria-label="Search matches"></div>
 
         <div id="prediction-result" class="prediction-layout">
-          <div class="empty-state">Select or search a movie above (or click any 3D poster in the showcase) to inspect predictions.</div>
+          <div class="empty-state">Select or search a movie above (or click any 3D poster in the showcase) to inspect ML predictions.</div>
         </div>
       </section>
 
-      <!-- TAB 2: FOR YOU -->
-      <section id="panel-for-you" class="ws-panel is-hidden" role="tabpanel">
+      <!-- TAB 2: DISCOVER & RANK -->
+      <section id="panel-discover" class="ws-panel is-hidden" role="tabpanel">
         <div class="panel-header panel-header-split">
           <div>
-            <h2>Personalized Recommendations</h2>
+            <h2>Discover &amp; Rank Movies</h2>
             <p class="muted">
-              Ranked for <strong id="foryou-user-label">User #1</strong> using <strong>Matrix Factorization (SVD)</strong>
-              latent user–item interactions. Already-rated titles are excluded by default.
+              Explore top-predicted Hollywood, World Cinema, and Bollywood films filtered by industry, genre, era, and rating support.
             </p>
           </div>
           <div class="filter-bar">
             <label>
+              <span>Industry</span>
+              <select id="discover-industry">
+                <option value="All">All Cinema</option>
+                <option value="Bollywood">Bollywood</option>
+                <option value="Global">Hollywood / Global</option>
+              </select>
+            </label>
+            <label>
               <span>Genre</span>
-              <select id="foryou-genre">
+              <select id="discover-genre">
                 <option value="All">All Genres</option>
               </select>
             </label>
             <label>
-              <span>Min ratings</span>
-              <select id="foryou-min-ratings">
-                <option value="5" selected>5+ ratings</option>
-                <option value="20">20+ ratings</option>
-                <option value="50">50+ ratings</option>
-                <option value="0">Include rare (0+)</option>
+              <span>Era</span>
+              <select id="discover-era">
+                <option value="All">All Eras</option>
+                <option value="classic">Classics (&lt;1990)</option>
+                <option value="1990s-2000s">1990s–2000s</option>
+                <option value="modern">Modern (2010+)</option>
               </select>
             </label>
             <label>
-              <span>Show</span>
-              <select id="foryou-limit">
-                <option value="8">Top 8</option>
-                <option value="12" selected>Top 12</option>
-                <option value="24">Top 24</option>
+              <span>Min ratings</span>
+              <select id="discover-min-ratings">
+                <option value="10" selected>10+ ratings</option>
+                <option value="25">25+ ratings</option>
+                <option value="50">50+ ratings</option>
+                <option value="0">All (0+)</option>
+              </select>
+            </label>
+            <label>
+              <span>Rank by</span>
+              <select id="discover-sort">
+                <option value="consensus" selected>Ensemble Consensus</option>
+                <option value="svd">Matrix Factorization (SVD)</option>
+                <option value="ridge">Ridge Regression</option>
+                <option value="rf">Random Forest</option>
+                <option value="community">Dataset Community Avg</option>
               </select>
             </label>
           </div>
         </div>
 
-        <div class="provenance-note">
-          <span class="badge badge-positive">Personalized Ranker</span>
-          <span>
-            Why SVD instead of Ridge? Ridge Regression uses additive user and movie weights without user–movie interaction terms,
-            meaning its relative ranking is identical across users. Matrix Factorization (SVD) learns 20 latent preference factors
-            strictly from training ratings to tailor rankings per user profile.
-          </span>
-        </div>
-
-        <div id="foryou-grid" class="rec-grid"></div>
+        <div id="discover-grid" class="rec-grid"></div>
       </section>
 
       <!-- TAB 3: DATA & INSIGHTS -->
@@ -248,7 +278,8 @@
           <div>
             <h2>Dataset Overview &amp; Exploratory Insights</h2>
             <p class="muted">
-              Computed directly from validated local MovieLens <code>latest-small</code> CSV files. Every chart includes a toggleable data table.
+              Computed directly from validated GroupLens MovieLens <code>latest-small</code> merged with our 25-title curated Bollywood extension.
+              Every chart includes a toggleable data table.
             </p>
           </div>
         </div>
@@ -274,7 +305,7 @@
         <div class="panel-header">
           <div>
             <h2>Methodology, Truth Statement &amp; Scope</h2>
-            <p class="muted">Transparent academic scope, data definitions, and limitations for CineRate Phase 1.</p>
+            <p class="muted">Transparent academic scope, Bollywood dataset integration, and model explanations for CineRate.</p>
           </div>
         </div>
 
@@ -282,65 +313,28 @@
           <strong>Phase 1 Truth Statement</strong>
           <p>
             CineRate trains and evaluates regression and matrix-factorization models on historical ratings from GroupLens
-            <strong>MovieLens latest-small</strong>. It does <strong>not</strong> scrape IMDb, fetch live IMDb ratings, authenticate
-            real user accounts, or claim commercial recommendation scale. IMDb IDs from <code>links.csv</code> serve strictly as
-            external title lookup links.
+            <strong>MovieLens latest-small</strong> paired with a curated 25-title <strong>Bollywood cinema extension</strong>
+            (<code>data/bollywood/</code>). It does <strong>not</strong> scrape IMDb, retrieve live IMDb ratings, or require user accounts.
+            Movie predictions represent neutral audience-level estimates across the trained models (0.5–5.0 star scale).
           </p>
         </div>
 
         <div class="about-grid">
           <div class="card">
-            <h3>1. Collection &amp; Validation</h3>
-            <p class="muted">Loads <code>ratings.csv</code>, <code>movies.csv</code>, <code>links.csv</code>, and <code>tags.csv</code>; checks schemas, 0.5–5.0 star bounds, deduplicates movies, and computes a SHA-256 dataset fingerprint.</p>
+            <h3>1. Collection &amp; Bollywood Integration</h3>
+            <p class="muted">Loads MovieLens CSVs alongside curated Bollywood metadata, IMDb mappings, tags, and ratings; verifies 0.5–5.0 bounds and computes a combined SHA-256 dataset fingerprint.</p>
           </div>
           <div class="card">
             <h3>2. Leak-Free Featurization</h3>
-            <p class="muted">Creates the 80/20 train/test split before fitting scalers, one-hot encoders, leave-one-out history averages, or SVD latent factors.</p>
+            <p class="muted">Creates the 80/20 train/test split before fitting one-hot encoders, standard scalers, leave-one-out history statistics, or ALS latent factors.</p>
           </div>
           <div class="card">
-            <h3>3. Multi-Model Suite</h3>
-            <p class="muted">Compares Global Mean Baseline, Ridge Regression, Random Forest Regressor, and Regularized Biased Matrix Factorization (SVD via ALS).</p>
+            <h3>3. Realistic Audience Predictions</h3>
+            <p class="muted">Averages learned user offsets and latent vectors neutrally so movie predictions reflect true audience expectation without biased individual user offsets.</p>
           </div>
           <div class="card">
-            <h3>4. Honest Secondary Splits</h3>
-            <p class="muted">Evaluates chronological (<code>temporal_80_20</code>) and held-out user (<code>cold_user_80_20</code>) splits separately so interpolation performance is never mistaken for cold-start generalization.</p>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>Distinguishing Rating Terms</h3>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Term in UI</th>
-                  <th>What It Actually Is</th>
-                  <th>What It Is Not</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><strong>Model Estimate</strong></td>
-                  <td>Predicted 0.5–5.0 rating output by SVD, Ridge, RF, or Baseline.</td>
-                  <td>Not a guaranteed opinion or live external review score.</td>
-                </tr>
-                <tr>
-                  <td><strong>Historical MovieLens Rating</strong></td>
-                  <td>Observed rating by the selected anonymous MovieLens user (when available), labeled with train vs held-out partition status.</td>
-                  <td>Not an independent test observation if it came from the training partition.</td>
-                </tr>
-                <tr>
-                  <td><strong>Community Average</strong></td>
-                  <td>Arithmetic mean across all MovieLens <code>latest-small</code> ratings for that movie.</td>
-                  <td>Not a live IMDb or Rotten Tomatoes rating.</td>
-                </tr>
-                <tr>
-                  <td><strong>IMDb Title Link</strong></td>
-                  <td>External link built from MovieLens <code>links.csv</code> <code>imdbId</code> mapping.</td>
-                  <td>No IMDb pages are scraped or fetched.</td>
-                </tr>
-              </tbody>
-            </table>
+            <h3>4. SVD Latent Similarity &amp; Honest Splits</h3>
+            <p class="muted">Computes cosine nearest neighbors in SVD's 20D item space and reports chronological (<code>temporal_80_20</code>) and cold-start (<code>cold_user_80_20</code>) benchmarks separately.</p>
           </div>
         </div>
 
@@ -355,26 +349,22 @@
     </div>
   </main>
 
-  <!-- Quick Profile Modal from Hero Nav -->
-  <dialog id="profile-modal" class="profile-modal" aria-labelledby="modal-title">
+  <!-- Spotlight Quick Search Modal from Home Hero -->
+  <dialog id="spotlight-modal" class="profile-modal" aria-labelledby="spotlight-title">
     <div class="modal-card">
       <div class="modal-head">
-        <h3 id="modal-title">Select MovieLens User Profile</h3>
-        <button type="button" class="modal-close" id="modal-close-btn" aria-label="Close">✕</button>
+        <h3 id="spotlight-title">Quick Movie Lookup</h3>
+        <button type="button" class="modal-close" id="spotlight-close-btn" aria-label="Close">✕</button>
       </div>
-      <p class="muted">MovieLens IDs (1–610) are anonymised historical dataset profiles used to explore personalised predictions and 3D poster SVD scores.</p>
-      <label class="modal-field">
-        <span>Active User ID</span>
-        <select id="modal-user-select"></select>
-      </label>
-      <div id="modal-featured-users" class="quick-picks"></div>
-      <div class="modal-actions">
-        <button type="button" class="btn-primary" id="modal-apply-btn">Apply Profile</button>
+      <p class="muted" style="margin:0 0 12px;font-size:13px;">Search Hollywood, World Cinema, or Bollywood movies by title, tag, or IMDb ID.</p>
+      <div class="search-bar" style="grid-template-columns:1fr;margin-bottom:10px;">
+        <input id="spotlight-input" type="text" placeholder="Type e.g. 3 Idiots, Dangal, Inception, Sholay, tt0111161…" autocomplete="off" />
       </div>
+      <div id="spotlight-results" class="spotlight-results"></div>
     </div>
   </dialog>
 
-  <script type="module" src="/static/hero.js?v=4"></script>
-  <script type="module" src="/static/app.js?v=4"></script>
+  <script type="module" src="/static/hero.js?v=5"></script>
+  <script type="module" src="/static/app.js?v=5"></script>
 </body>
 </html>

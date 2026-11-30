@@ -7,8 +7,8 @@ class BiasedSVDRecommender:
     """Regularized biased matrix factorization fitted via Alternating Least Squares.
 
     Predicts r_hat(u, i) = mu + b_u + b_i + p_u . q_i strictly from training
-    interactions, providing genuine user x item interaction terms and explicit
-    cold-start fallbacks for unseen user or movie IDs.
+    interactions, and supports audience-expected movie scoring and cosine
+    item-similarity lookup in the learned latent factor space.
     """
 
     def __init__(
@@ -28,10 +28,13 @@ class BiasedSVDRecommender:
         self.global_mean_: float = 3.5
         self.user_to_idx_: dict[int, int] = {}
         self.item_to_idx_: dict[int, int] = {}
+        self.idx_to_item_: list[int] = []
         self.user_bias_: np.ndarray = np.empty(0, dtype=np.float64)
         self.item_bias_: np.ndarray = np.empty(0, dtype=np.float64)
         self.user_factors_: np.ndarray = np.empty((0, 0), dtype=np.float64)
         self.item_factors_: np.ndarray = np.empty((0, 0), dtype=np.float64)
+        self.mean_user_bias_: float = 0.0
+        self.mean_user_factor_: np.ndarray = np.empty(0, dtype=np.float64)
 
     def fit(self, user_ids: np.ndarray, item_ids: np.ndarray, ratings: np.ndarray) -> "BiasedSVDRecommender":
         user_arr = np.asarray(user_ids, dtype=np.int64)
@@ -44,6 +47,7 @@ class BiasedSVDRecommender:
         unique_items = np.unique(item_arr)
         self.user_to_idx_ = {int(uid): idx for idx, uid in enumerate(unique_users)}
         self.item_to_idx_ = {int(mid): idx for idx, mid in enumerate(unique_items)}
+        self.idx_to_item_ = [int(mid) for mid in unique_items]
 
         u_idx = np.fromiter((self.user_to_idx_[int(u)] for u in user_arr), dtype=np.int64, count=len(user_arr))
         i_idx = np.fromiter((self.item_to_idx_[int(m)] for m in item_arr), dtype=np.int64, count=len(item_arr))
@@ -60,7 +64,6 @@ class BiasedSVDRecommender:
         self.user_factors_ = rng.normal(0.0, 0.05, size=(n_users, k))
         self.item_factors_ = rng.normal(0.0, 0.05, size=(n_items, k))
 
-        # Precompute grouped CSR-like index lists for fast exact ALS updates.
         u_order = np.argsort(u_idx, kind="mergesort")
         u_sorted = u_idx[u_order]
         u_splits = np.flatnonzero(np.diff(u_sorted)) + 1
@@ -79,15 +82,12 @@ class BiasedSVDRecommender:
         for _ in range(self.n_iters):
             dots = np.sum(self.user_factors_[u_idx] * self.item_factors_[i_idx], axis=1)
 
-            # 1) User biases
             u_res = residuals_base - self.item_bias_[i_idx] - dots
             self.user_bias_ = np.bincount(u_idx, weights=u_res, minlength=n_users) / (u_counts + self.reg_bias)
 
-            # 2) Item biases
             i_res = residuals_base - self.user_bias_[u_idx] - dots
             self.item_bias_ = np.bincount(i_idx, weights=i_res, minlength=n_items) / (i_counts + self.reg_bias)
 
-            # 3) User latent factors
             target_no_dot = residuals_base - self.user_bias_[u_idx] - self.item_bias_[i_idx]
             for obs_idx in u_groups_obs:
                 u = int(u_idx[obs_idx[0]])
@@ -98,7 +98,6 @@ class BiasedSVDRecommender:
                 b = q_sub.T @ y_sub
                 self.user_factors_[u] = np.linalg.solve(a, b)
 
-            # 4) Item latent factors
             for obs_idx in i_groups_obs:
                 m = int(i_idx[obs_idx[0]])
                 users = u_idx[obs_idx]
@@ -108,6 +107,8 @@ class BiasedSVDRecommender:
                 b = p_sub.T @ y_sub
                 self.item_factors_[m] = np.linalg.solve(a, b)
 
+        self.mean_user_bias_ = float(self.user_bias_.mean()) if n_users else 0.0
+        self.mean_user_factor_ = self.user_factors_.mean(axis=0) if n_users else np.zeros(k, dtype=np.float64)
         return self
 
     def predict_with_fallback(
@@ -153,28 +154,51 @@ class BiasedSVDRecommender:
         preds, _, _ = self.predict_with_fallback(user_ids, item_ids)
         return preds
 
-    def score_user_candidates(self, user_id: int, item_ids: np.ndarray) -> tuple[np.ndarray, bool, str | None]:
-        """Vectorized scoring of many candidate movies for a single user."""
+    def predict_movie_audience(
+        self,
+        item_ids: np.ndarray,
+    ) -> tuple[np.ndarray, np.ndarray, list[str | None]]:
+        """Predict expected general-audience rating for movies without assuming a specific user ID."""
         item_arr = np.asarray(item_ids, dtype=np.int64)
-        ui = self.user_to_idx_.get(int(user_id))
-        if ui is None:
-            preds, _, _ = self.predict_with_fallback(np.full(len(item_arr), int(user_id)), item_arr)
-            return preds, True, "User ID unseen in training partition; personalized latent factors unavailable."
+        n = len(item_arr)
+        base = self.global_mean_ + self.mean_user_bias_
+        preds = np.full(n, self.global_mean_, dtype=np.float64)
+        is_fallback = np.ones(n, dtype=bool)
+        reasons: list[str | None] = [
+            "Title had no ratings in the training partition; falling back to global mean."
+        ] * n
 
-        u_bias = self.user_bias_[ui]
-        u_vec = self.user_factors_[ui]
-        preds = np.full(len(item_arr), self.global_mean_ + u_bias, dtype=np.float64)
-        known_mask = np.fromiter((int(m) in self.item_to_idx_ for m in item_arr), dtype=bool, count=len(item_arr))
-        if known_mask.any():
-            i_indices = np.fromiter(
-                (self.item_to_idx_[int(m)] for m in item_arr[known_mask]),
-                dtype=np.int64,
-                count=int(known_mask.sum()),
-            )
-            preds[known_mask] = (
-                self.global_mean_
-                + u_bias
-                + self.item_bias_[i_indices]
-                + (self.item_factors_[i_indices] @ u_vec)
-            )
-        return preds, False, None
+        i_map = self.item_to_idx_
+        mean_vec = self.mean_user_factor_
+        for idx in range(n):
+            ii = i_map.get(int(item_arr[idx]))
+            if ii is not None:
+                preds[idx] = base + self.item_bias_[ii] + float(np.dot(mean_vec, self.item_factors_[ii]))
+                is_fallback[idx] = False
+                reasons[idx] = None
+
+        return preds, is_fallback, reasons
+
+    def similar_items(self, movie_id: int, limit: int = 8) -> list[tuple[int, float]]:
+        """Find nearest neighbor movies by cosine similarity in learned SVD item factor space."""
+        ii = self.item_to_idx_.get(int(movie_id))
+        if ii is None or len(self.item_factors_) <= 1:
+            return []
+
+        target = self.item_factors_[ii]
+        t_norm = float(np.linalg.norm(target))
+        if t_norm < 1e-8:
+            return []
+
+        norms = np.linalg.norm(self.item_factors_, axis=1)
+        denom = np.maximum(norms * t_norm, 1e-8)
+        sims = (self.item_factors_ @ target) / denom
+        sims[ii] = -2.0  # exclude self
+
+        top_indices = np.argsort(sims)[::-1][: max(1, limit)]
+        results = []
+        for idx in top_indices:
+            sim_val = float(sims[idx])
+            if sim_val > -1.0:
+                results.append((int(self.idx_to_item_[int(idx)]), sim_val))
+        return results

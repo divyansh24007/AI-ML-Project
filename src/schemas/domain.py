@@ -8,12 +8,13 @@ T = TypeVar("T")
 
 @dataclass(frozen=True)
 class MovieRecord:
-    """Validated movie metadata entry from the local MovieLens catalogue."""
+    """Validated movie metadata entry from MovieLens + Bollywood catalogue."""
 
     movie_id: int
     title: str
     year: int
     genres: tuple[str, ...]
+    industry: str = "Global"
     imdb_id: str | None = None
     tmdb_id: int | None = None
     community_mean: float | None = None
@@ -22,44 +23,33 @@ class MovieRecord:
 
 
 @dataclass(frozen=True)
-class UserProfileSummary:
-    """Descriptive historical summary for an anonymised MovieLens user ID."""
-
-    user_id: int
-    rating_count: int
-    mean_rating: float | None
-    genre_affinities: Mapping[str, float]
-    top_genres: tuple[str, ...] = ()
-    data_scope: str = "historical MovieLens ratings"
-
-
-@dataclass(frozen=True)
 class PredictionResult:
-    """Single user-movie prediction with explicit provenance and optional actual rating."""
+    """Movie-level ML prediction across models with confidence, explanations, and neighbors."""
 
-    user_id: int | None
     movie_id: int
     title: str
-    estimate: float | None
+    estimate: float
     model_name: str
+    consensus_rating: float
     rating_scale: tuple[float, float] = (0.5, 5.0)
     is_fallback: bool = False
     fallback_reason: str | None = None
-    actual_rating: float | None = None
-    actual_rating_source: str | None = None
+    confidence_label: str = "Moderate Support"
+    verdict_tier: str = "Well-Received"
     predictions_by_model: Mapping[str, float] = field(default_factory=dict)
+    model_explanations: Mapping[str, str] = field(default_factory=dict)
+    similar_movies: tuple[tuple[MovieRecord, float, float], ...] = ()
 
 
 @dataclass(frozen=True)
-class RecommendationItem:
-    """Ranked candidate movie produced by a user-specific recommendation model."""
+class DiscoveryItem:
+    """Ranked movie returned by genre/industry/era discovery."""
 
     movie: MovieRecord
     score: float
-    score_kind: str
+    consensus_score: float
     model_name: str
     is_fallback: bool = False
-    fallback_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -74,7 +64,7 @@ class ModelMetricRow:
     rmse: float
     r2: float
     run_id: str
-    supports_personalization: bool = False
+    supports_latent_similarity: bool = False
 
 
 @dataclass(frozen=True)

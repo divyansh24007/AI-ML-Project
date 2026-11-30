@@ -2,13 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pandas as pd
-
-from src.db.catalog_repo import (
-    get_user_actual_rating,
-    get_user_profile_summary,
-    resolve_movie_query,
-)
+from src.db.catalog_repo import format_imdb_id, resolve_movie_query, row_to_movie_record
 from src.db.dataset_loader import compute_dataset_fingerprint, extract_year, load_dataset
 
 
@@ -36,7 +30,7 @@ def test_extract_year_handles_missing_and_valid_titles() -> None:
     assert extract_year("Untitled Mystery") == 0
 
 
-def test_resolve_movie_query_title_id_and_imdb(synthetic_dataset_dir: Path) -> None:
+def test_resolve_movie_query_title_id_tag_and_imdb(synthetic_dataset_dir: Path) -> None:
     ds = load_dataset(download=False, dataset_dir=synthetic_dataset_dir)
 
     by_imdb = resolve_movie_query("tt0133093", ds.movies, ds.links)
@@ -48,22 +42,30 @@ def test_resolve_movie_query_title_id_and_imdb(synthetic_dataset_dir: Path) -> N
     by_tokens = resolve_movie_query("blade 1982", ds.movies, ds.links)
     assert list(by_tokens["movieId"]) == [6]
 
+    by_tag = resolve_movie_query("cyberpunk", ds.movies, ds.links)
+    assert list(by_tag["movieId"]) == [2]
+
     empty = resolve_movie_query("   ", ds.movies, ds.links)
     assert empty.empty
 
 
-def test_user_profile_summary_and_actual_rating(synthetic_dataset_dir: Path) -> None:
-    ds = load_dataset(download=False, dataset_dir=synthetic_dataset_dir)
+def test_row_to_movie_record_and_bollywood_catalog_integration(synthetic_dataset_dir: Path) -> None:
+    assert format_imdb_id("114709") == "tt0114709"
+    assert format_imdb_id("tt1187043") == "tt1187043"
+    assert format_imdb_id(None) is None
 
-    ok_res = get_user_profile_summary(1, ds.ratings, ds.movies)
-    assert ok_res.ok and ok_res.value is not None
-    assert ok_res.value.rating_count == 6
-    assert "Sci-Fi" in ok_res.value.genre_affinities
+    ds_synth = load_dataset(download=False, dataset_dir=synthetic_dataset_dir)
+    row = ds_synth.movies[ds_synth.movies["movieId"] == 1].iloc[0]
+    rec = row_to_movie_record(row)
+    assert rec.movie_id == 1
+    assert rec.imdb_id == "tt0114709"
+    assert rec.industry == "Global"
+    assert "Animation" in rec.genres
 
-    bad_res = get_user_profile_summary(9999, ds.ratings, ds.movies)
-    assert not bad_res.ok
-    assert bad_res.error_code == "UNKNOWN_USER_ID"
-
-    actual, ts = get_user_actual_rating(1, 2, ds.ratings)
-    assert actual == 5.0
-    assert ts is not None
+    # Verify full local dataset includes Bollywood extension cleanly
+    ds_full = load_dataset(download=False)
+    assert ds_full.report.bollywood_movies_count >= 25
+    assert ds_full.report.bollywood_ratings_count >= 1000
+    bolly_hits = resolve_movie_query("bollywood", ds_full.movies, ds_full.links, limit=15)
+    assert not bolly_hits.empty
+    assert (bolly_hits["industry"] == "Bollywood").all()

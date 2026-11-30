@@ -6,6 +6,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = Path(os.getenv("CINERATE_DATA_DIR", str(PROJECT_ROOT / "data")))
 DATASET_DIR = DATA_DIR / "ml-latest-small"
+BOLLYWOOD_DIR = DATA_DIR / "bollywood"
 MODEL_DIR = Path(os.getenv("CINERATE_MODEL_DIR", str(PROJECT_ROOT / "models")))
 OUTPUT_DIR = Path(os.getenv("CINERATE_OUTPUT_DIR", str(PROJECT_ROOT / "outputs")))
 DOCS_DIR = PROJECT_ROOT / "docs"
@@ -18,7 +19,7 @@ OPTIONAL_DATASET_FILES = ("tags.csv",)
 BUNDLE_FILENAME = "movie_rating_models.joblib"
 BUNDLE_PATH = MODEL_DIR / BUNDLE_FILENAME
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 RANDOM_STATE = 42
 TEST_SIZE = 0.20
 RATING_MIN = 0.5

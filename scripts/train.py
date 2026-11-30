@@ -28,8 +28,9 @@ def run_check_data() -> int:
     print(f"Excluded rating rows     : {r.ratings_excluded_rows:,}")
     print(f"Duplicate movies removed : {r.duplicate_movies_removed:,}")
     print(f"Missing release years    : {r.missing_year_count:,}")
-    print(f"Unique movies            : {r.movies_count:,}")
+    print(f"Unique movies            : {r.movies_count:,} (Bollywood: {r.bollywood_movies_count:,})")
     print(f"Unique users             : {r.users_count:,}")
+    print(f"Bollywood extension rows : {r.bollywood_ratings_count:,}")
     print(f"Tags rows available      : {r.tags_rows:,} (available={r.tags_available})")
     return 0
 
@@ -39,17 +40,19 @@ def run_train(force: bool = True) -> int:
     print("CINERATE - TRAINING AND EVALUATION")
     print("=" * 68)
     ds = load_dataset(download=True)
-    print(f"Loaded {ds.report.ratings_valid_rows:,} ratings across {ds.report.movies_count:,} movies and {ds.report.users_count:,} users.")
+    print(
+        f"Loaded {ds.report.ratings_valid_rows:,} ratings across {ds.report.movies_count:,} movies "
+        f"(Bollywood: {ds.report.bollywood_movies_count:,})."
+    )
     bundle = train_and_save(force=force, dataset=ds)
     print("\nPRIMARY EVALUATION (80/20 random rating-level split, seed=42)")
     for row in sorted(bundle["metrics"], key=lambda item: item["RMSE"]):
-        tag = " [Personalized]" if row.get("supports_personalization") else ""
+        tag = " [Latent Similarity]" if row.get("supports_latent_similarity") else ""
         print(f"{row['Model']:<30} MAE={row['MAE']:.4f}  RMSE={row['RMSE']:.4f}  R2={row['R2']:.4f}{tag}")
     print("\nSECONDARY EVALUATION (temporal & cold-user splits)")
     for row in bundle.get("secondary_metrics", []):
         print(f"[{row['split_kind']}] {row['Model']:<28} MAE={row['MAE']:.4f}  RMSE={row['RMSE']:.4f}  R2={row['R2']:.4f}")
     print(f"\nBest overall model (RMSE): {bundle['best_model_name']}")
-    print(f"Best personalized ranker : {bundle['best_personalization_model']}")
     print(f"Run ID                   : {bundle['run_id']}")
     print(f"Dataset SHA-256          : {bundle['dataset_fingerprint'][:16]}...")
     print("Saved model bundle       : models/movie_rating_models.joblib")

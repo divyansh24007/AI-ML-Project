@@ -7,10 +7,10 @@ import streamlit as st
 
 from src.core.config import OUTPUT_DIR
 from src.core.errors import DatasetSetupError
-from src.db.catalog_repo import get_user_profile_summary, resolve_movie_query
+from src.db.catalog_repo import resolve_movie_query
 from src.db.dataset_loader import load_dataset
-from src.services.prediction import predict_user_movie
-from src.services.recommendation import recommend_for_user
+from src.services.prediction import predict_movie
+from src.services.recommendation import discover_movies
 from src.services.training import train_and_save
 
 
@@ -26,16 +26,13 @@ def run_streamlit_app() -> None:
     st.markdown(
         """
         <style>
-        .stApp { background: #101216; color: #f4f6f8; }
-        .metric-card { background:#1a1f27; border:1px solid rgba(255,255,255,.11); padding:1rem; border-radius:12px; }
-        .metric-label { color:#b7c0cc; font-size:.75rem; text-transform:uppercase; letter-spacing:.08em; }
-        .metric-value { color:#f4f6f8; font-size:1.65rem; font-weight:700; margin-top:.25rem; }
+        .stApp { background: #0d1015; color: #f5f7fa; }
         </style>
         """,
         unsafe_allow_html=True,
     )
 
-    @st.cache_data(show_spinner="Loading MovieLens data...")
+    @st.cache_data(show_spinner="Loading MovieLens + Bollywood data...")
     def get_dataset():
         return load_dataset(download=True)
 
@@ -46,7 +43,7 @@ def run_streamlit_app() -> None:
     try:
         ds = get_dataset()
     except DatasetSetupError as exc:
-        st.error("The MovieLens dataset is unavailable.")
+        st.error("The dataset is unavailable.")
         st.code("python scripts/download_dataset.py\npython main.py --train\npython main.py --serve", language="powershell")
         st.write(str(exc))
         st.stop()
@@ -58,26 +55,20 @@ def run_streamlit_app() -> None:
         st.caption("Streamlit Compatibility UI (Primary 3D UI runs via `python main.py --serve`)")
         page = st.radio(
             "Navigate",
-            ["Movie Predictor", "For You", "Data & Insights", "Model Evaluation", "About & Scope"],
+            ["Movie Predictor", "Discover & Rank", "Data & Insights", "Model Evaluation", "About & Scope"],
             label_visibility="collapsed",
         )
         st.divider()
-        selected_user = st.selectbox("MovieLens User ID", bundle["user_ids"], index=0)
-        profile_res = get_user_profile_summary(int(selected_user), ds.ratings, ds.movies)
-        if profile_res.ok and profile_res.value is not None:
-            p = profile_res.value
-            st.caption(
-                f"User #{p.user_id} · {p.rating_count} ratings · Mean ★ {p.mean_rating:.2f} · "
-                f"Top: {', '.join(p.top_genres) or 'N/A'}"
-            )
+        st.caption(f"Movies: {ds.report.movies_count:,} (Bollywood: {ds.report.bollywood_movies_count:,})")
+        st.caption(f"Valid Ratings: {ds.report.ratings_valid_rows:,}")
 
     if page == "Movie Predictor":
-        st.header("Find a Movie & Predict Rating")
+        st.header("Movie Rating Predictor")
         with st.form("movie_search_form"):
-            query = st.text_input("Search title, MovieLens ID, or IMDb ID", placeholder="e.g. Shawshank or tt0111161")
+            query = st.text_input("Search title, MovieLens ID, Bollywood movie, or IMDb ID", placeholder="e.g. 3 Idiots, Dangal, Inception, tt0111161")
             chosen_model = st.selectbox(
                 "Prediction model",
-                ["Matrix Factorization (SVD)", "Ridge Regression", "Random Forest Regressor", "Global Mean Baseline"],
+                ["Ensemble Consensus", "Matrix Factorization (SVD)", "Ridge Regression", "Random Forest Regressor", "Global Mean Baseline"],
             )
             submitted = st.form_submit_button("Search & Predict", type="primary", width="stretch")
 
@@ -89,54 +80,50 @@ def run_streamlit_app() -> None:
         found = st.session_state.get("st_search_results")
         if found is not None and not found.empty:
             if len(found) > 1:
-                opts = {f"{r.title} · ID {int(r.movieId)} · {int(r.movie_count)} ratings": int(r.movieId) for r in found.itertuples()}
+                opts = {f"{r.title} · {r.industry} · {int(r.movie_count)} ratings": int(r.movieId) for r in found.itertuples()}
                 chosen = st.selectbox("Choose match", list(opts.keys()))
                 selected_movie = ds.movies[ds.movies["movieId"] == opts[chosen]].iloc[0]
             else:
                 selected_movie = found.iloc[0]
 
-            pred_res = predict_user_movie(
+            pred_res = predict_movie(
                 bundle,
-                int(selected_user),
                 selected_movie,
-                ratings=ds.ratings,
-                model_name=st.session_state.get("st_query_model", "Matrix Factorization (SVD)"),
+                model_name=st.session_state.get("st_query_model", "Ensemble Consensus"),
+                movies_df=ds.movies,
             )
             if pred_res.ok and pred_res.value is not None:
                 val = pred_res.value
                 c1, c2, c3 = st.columns(3)
-                c1.metric(f"Model Estimate ({val.model_name})", f"{val.estimate:.2f} / 5")
-                if val.actual_rating is not None:
-                    c2.metric("Actual Historical Rating", f"{val.actual_rating:.1f} / 5", val.actual_rating_source)
-                else:
-                    c2.metric("Actual Historical Rating", "Not rated")
-                c3.metric("MovieLens Community Avg", f"{float(selected_movie['movie_mean']):.2f} / 5", f"{int(selected_movie['movie_count']):,} ratings")
+                c1.metric(f"Selected Estimate ({val.model_name})", f"{val.estimate:.2f} / 5")
+                c2.metric("3-Model Consensus", f"{val.consensus_rating:.2f} / 5", val.verdict_tier)
+                c3.metric("Dataset Community Avg", f"{float(selected_movie['movie_mean']):.2f} / 5", f"{int(selected_movie['movie_count']):,} ratings")
         elif submitted:
-            st.warning("No matching movie found in MovieLens latest-small.")
+            st.warning("No matching movie found in catalogue.")
 
-    elif page == "For You":
-        st.header(f"Personalized Recommendations for User #{selected_user}")
-        st.caption("Ranked via Matrix Factorization (SVD). Already-rated titles are excluded.")
-        genre_choice = st.selectbox("Filter by genre", ["All"] + ds.genre_names)
-        rec_res = recommend_for_user(bundle, int(selected_user), ds.movies, ds.ratings, limit=12, genre=genre_choice)
+    elif page == "Discover & Rank":
+        st.header("Discover & Rank Movies")
+        industry_choice = st.selectbox("Industry", ["All", "Bollywood", "Global"])
+        genre_choice = st.selectbox("Genre", ["All"] + ds.genre_names)
+        rec_res = discover_movies(bundle, ds.movies, limit=12, industry=industry_choice, genre=genre_choice)
         if rec_res.ok and rec_res.value:
             cols = st.columns(4)
             for idx, item in enumerate(rec_res.value):
                 with cols[idx % 4]:
                     st.markdown(f"**{html.escape(item.movie.title)}**")
-                    st.caption(f"{item.movie.year} · {' · '.join(item.movie.genres)}")
-                    st.metric("SVD Est", f"{item.score:.2f} / 5")
+                    st.caption(f"{item.movie.industry} · {item.movie.year} · {' · '.join(item.movie.genres)}")
+                    st.metric("Consensus Est", f"{item.score:.2f} / 5")
         else:
-            st.info("No matching unseen recommendations.")
+            st.info("No matching movies found.")
 
     elif page == "Data & Insights":
         st.header("Dataset Overview & Exploratory Analysis")
         k1, k2, k3, k4 = st.columns(4)
         k1.metric("Valid Ratings", f"{ds.report.ratings_valid_rows:,}")
         k2.metric("Movies", f"{ds.report.movies_count:,}")
-        k3.metric("Users", f"{ds.report.users_count:,}")
+        k3.metric("Bollywood Titles", f"{ds.report.bollywood_movies_count:,}")
         k4.metric("Community Tags", f"{ds.report.tags_rows:,}")
-        st.dataframe(ds.merged[["userId", "movieId", "title", "genres", "year", "rating"]].head(12), width="stretch", hide_index=True)
+        st.dataframe(ds.merged[["movieId", "title", "industry", "genres", "year", "rating"]].head(12), width="stretch", hide_index=True)
 
     elif page == "Model Evaluation":
         st.header("Model Training & Evaluation")
@@ -153,4 +140,4 @@ def run_streamlit_app() -> None:
 
     elif page == "About & Scope":
         st.header("About CineRate")
-        st.info("CineRate uses MovieLens latest-small ratings only. It does not scrape IMDb or fetch live IMDb scores.")
+        st.info("CineRate combines MovieLens latest-small with a curated Bollywood cinema extension. It does not scrape IMDb or fetch live IMDb scores.")

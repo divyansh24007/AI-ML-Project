@@ -1,12 +1,12 @@
 # CineRate — Movie Rating Prediction & 3D Showcase
 
-> MovieLens rating prediction, personalized Matrix Factorization (SVD) recommendations, and a Three.js 3D movie poster showcase.
+> Global Cinema + Bollywood rating prediction (`Ensemble Consensus`, **SVD**, **Ridge**, **Random Forest**) with a Three.js r160 3D interactive movie-poster showcase.
 
-## Features
-- **3D Movie Poster Showcase (`/`):** Three.js r160 WebGL diagonal row of 32 movie cases with spring wave animation, hover HUD, and click-to-predict.
-- **ML Pipeline (`src/services/`):** Leak-free comparison of **Ridge Regression**, **Biased Matrix Factorization (SVD)**, **Random Forest**, and **Global Mean Baseline** on MovieLens `latest-small` (`100,836` ratings, `9,742` movies, `610` users, `3,683` tags).
-- **CineRate Studio:** Search by title, MovieLens ID, or IMDb ID (`tt...`), compare model predictions vs historical ratings, filter SVD recommendations (`For You`), and explore EDA & evaluation splits (`random_rating_80_20`, `temporal_80_20`, `cold_user_80_20`).
-- *Note: IMDb IDs open title links only; no live IMDb scores are scraped.*
+## Highlights
+- **3D Poster Showcase (`/`):** Diagonal row of 32 interactive 3D posters (Global + Bollywood) with spring wave hover HUD, `/` Spotlight quick search, and click-to-predict.
+- **Realistic ML Predictor (`src/services/`):** Neutral audience-level predictions across **Ensemble Consensus**, **Biased SVD**, **Ridge Regression**, **Random Forest**, and **Global Mean Baseline** on MovieLens `latest-small` + curated Bollywood extension (`102,259` valid ratings, `9,762` movies including `28` Bollywood titles, `3,795` tags), plus 20D SVD latent-space similar movies.
+- **Discover & Rank:** Filter and rank Global & Bollywood titles by industry, genre, era, rating support, and model score.
+- *Scope note: IMDb IDs link out cleanly (`tt...`) with zero live IMDb scraping; `data/bollywood/` is a curated synthetic-supplement extension.*
 
 ## Quickstart (Windows / Python 3.13)
 
@@ -14,23 +14,21 @@
 py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python scripts\download_dataset.py
 python main.py --train
 pytest -q
 python main.py --serve --open
 ```
 
-Or double-click **`setup_windows.bat`** then **`run_app.bat`**. *(Streamlit compatibility UI: `python -m streamlit run app.py`)*
+Or run **`setup_windows.bat`** then **`run_app.bat`**. *(Streamlit UI: `python -m streamlit run app.py`)*
 
-## Primary Results (`80/20` Random Split, `seed=42`)
+## Primary Results (`80/20` Random Split, `seed=42`, `20,452` Test Samples)
 
-| Model | MAE | RMSE | R² | Personalizes |
+| Model | MAE ↓ | RMSE ↓ | R² ↑ | Latent Similarity |
 |---|---:|---:|---:|---|
-| Ridge Regression | 0.6667 | 0.8671 | 0.3092 | No |
-| Matrix Factorization (SVD) | 0.6687 | 0.8729 | 0.2998 | Yes |
-| Random Forest Regressor | 0.6858 | 0.8954 | 0.2633 | No |
-| Global Mean Baseline | 0.8253 | 1.0432 | -0.0000 | No |
+| **Ridge Regression** | 0.6666 | 0.8676 | 0.3038 | No |
+| **Matrix Factorization (SVD)** | 0.6655 | 0.8697 | 0.3005 | **Yes (20D ALS)** |
+| **Random Forest Regressor** | 0.6854 | 0.8907 | 0.2663 | No |
+| **Global Mean Baseline** | 0.8237 | 1.0398 | -0.0000 | No |
 
-## Project Structure & Docs
-- `src/` (`core`, `db`, `schemas`, `services`, `api`, `frontend/web`) · `tests/` · `scripts/` · `config/` · `outputs/`
-- Full specs & reports: [PRD](docs/PRD.md) · [Project Report](docs/PROJECT_REPORT.md) · [Viva Notes](docs/VIVA_NOTES.md) · [Architecture](docs/01_FRONTEND_ARCHITECTURE.md) · [Modeling & API](docs/02_MODELING_AND_API_SPEC.md)
+## Docs
+[PRD](docs/PRD.md) · [Project Report](docs/PROJECT_REPORT.md) · [Viva Notes](docs/VIVA_NOTES.md) · [Architecture](docs/01_FRONTEND_ARCHITECTURE.md) · [Modeling & API](docs/02_MODELING_AND_API_SPEC.md)

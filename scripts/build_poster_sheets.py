@@ -58,18 +58,18 @@ POSTERS = [
     {"index": 27, "sheet": "B", "grid": "b2", "cell": (0, 0), "movie_id": 122882, "title": "MAD MAX:\nFURY ROAD", "year": "2015", "sub": "ACTION · SCI-FI", "spine": "#b84a16", "style": "top_bold", "accent": "#fff1d0"},
     {"index": 28, "sheet": "B", "grid": "b2", "cell": (1, 0), "movie_id": 164179, "title": "ARRIVAL", "year": "2016", "sub": "SCI-FI · MYSTERY", "spine": "#5e6b73", "style": "bottom_sans", "accent": "#eef3f5"},
     {"index": 29, "sheet": "B", "grid": "b2", "cell": (2, 0), "movie_id": 106920, "title": "HER", "year": "2013", "sub": "DRAMA · ROMANCE", "spine": "#cf4836", "style": "bottom_serif", "accent": "#fff4ef"},
-    {"index": 30, "sheet": "B", "grid": "b2", "cell": (0, 1), "movie_id": 88129, "title": "DRIVE", "year": "2011", "sub": "CRIME · NOIR", "spine": "#8f2563", "style": "top_sans", "accent": "#ff6bc9"},
-    {"index": 31, "sheet": "B", "grid": "b2", "cell": (1, 1), "movie_id": 4226, "title": "MEMENTO", "year": "2000", "sub": "MYSTERY · THRILLER", "spine": "#7a6b58", "style": "bottom_sans", "accent": "#f2e9dc"},
-    {"index": 32, "sheet": "B", "grid": "b2", "cell": (2, 1), "movie_id": 68954, "title": "UP", "year": "2009", "sub": "ANIMATION · ADVENTURE", "spine": "#3d8cb8", "style": "bottom_bold", "accent": "#fff7d6"},
-    {"index": 33, "sheet": "B", "grid": "b2", "cell": (0, 2), "movie_id": 164909, "title": "LA LA LAND", "year": "2016", "sub": "DRAMA · ROMANCE", "spine": "#3a3278", "style": "top_serif", "accent": "#ffe596"},
-    {"index": 34, "sheet": "B", "grid": "b2", "cell": (1, 2), "movie_id": 111, "title": "TAXI DRIVER", "year": "1976", "sub": "CRIME · THRILLER", "spine": "#8c5619", "style": "top_bold", "accent": "#ffcf66"},
-    {"index": 35, "sheet": "B", "grid": "b2", "cell": (2, 2), "movie_id": 1252, "title": "CHINATOWN", "year": "1974", "sub": "FILM-NOIR · MYSTERY", "spine": "#b0874f", "style": "bottom_serif", "accent": "#fff2dc"},
+    {"index": 30, "sheet": "B", "grid": "bolly", "cell": (0, 0), "movie_id": 73881, "title": "3 IDIOTS", "year": "2009", "sub": "BOLLYWOOD · DRAMA", "spine": "#c87a3b", "style": "top_bold", "accent": "#fff4dc"},
+    {"index": 31, "sheet": "B", "grid": "bolly", "cell": (1, 0), "movie_id": 200001, "title": "DANGAL", "year": "2016", "sub": "BOLLYWOOD · SPORTS", "spine": "#9e5e22", "style": "bottom_bold", "accent": "#ffe29c"},
+    {"index": 32, "sheet": "B", "grid": "bolly", "cell": (2, 0), "movie_id": 200002, "title": "DILWALE DULHANIA\nLE JAYENGE", "year": "1995", "sub": "BOLLYWOOD · ROMANCE", "spine": "#d4a62a", "style": "top_serif", "accent": "#ffffff"},
+    {"index": 33, "sheet": "B", "grid": "bolly", "cell": (0, 1), "movie_id": 200003, "title": "SHOLAY", "year": "1975", "sub": "BOLLYWOOD · CLASSIC", "spine": "#a62a16", "style": "top_bold", "accent": "#ffe3b0"},
+    {"index": 34, "sheet": "B", "grid": "bolly", "cell": (1, 1), "movie_id": 200005, "title": "ANDHADHUN", "year": "2018", "sub": "BOLLYWOOD · THRILLER", "spine": "#183329", "style": "top_sans", "accent": "#f3d888"},
+    {"index": 35, "sheet": "B", "grid": "bolly", "cell": (2, 1), "movie_id": 200004, "title": "ZINDAGI NA\nMILEGI DOBARA", "year": "2011", "sub": "BOLLYWOOD · DRAMA", "spine": "#b36130", "style": "top_serif", "accent": "#fff5e4"},
 ]
 
-# Exact Folio front-to-back 32-item display order (covers 0..17 from A, 18..35 from B)
+# Exact Folio front-to-back 32-item display order blending Hollywood, World Cinema, and Bollywood icons
 DISPLAY_ORDER = [
-    0, 22, 5, 30, 9, 13, 26, 2, 19, 11, 33, 7, 15, 24, 4, 28,
-    17, 21, 1, 31, 14, 8, 25, 35, 3, 18, 10, 29, 16, 23, 6, 34,
+    0, 22, 30, 5, 9, 31, 13, 2, 34, 19, 11, 7, 32, 15, 24, 4,
+    35, 28, 17, 21, 1, 33, 14, 8, 25, 3, 18, 10, 29, 16, 23, 6,
 ]
 
 
@@ -79,20 +79,20 @@ def _load_font(path: Path, size: int) -> ImageFont.FreeTypeFont:
 
 
 def _find_grid_file(prefix: str) -> Path:
-    # Check assets first, then artifact dir
-    local = sorted(ASSETS_DIR.glob(f"grid_{prefix}*.jpg")) + sorted(ASSETS_DIR.glob(f"grid_{prefix}*.png"))
+    pattern = "bollywood_minimalist_poster_grid*" if prefix == "bolly" else f"grid_{prefix}*"
+    local = sorted(ASSETS_DIR.glob(f"{pattern}.jpg")) + sorted(ASSETS_DIR.glob(f"{pattern}.png"))
     if local:
         return local[-1]
-    art = sorted(ARTIFACT_DIR.glob(f"grid_{prefix}*.jpg")) + sorted(ARTIFACT_DIR.glob(f"grid_{prefix}*.png"))
+    art = sorted(ARTIFACT_DIR.glob(f"{pattern}.jpg")) + sorted(ARTIFACT_DIR.glob(f"{pattern}.png"))
     if art:
         return art[-1]
-    raise FileNotFoundError(f"Could not find generated artwork grid for 'grid_{prefix}'.")
+    raise FileNotFoundError(f"Could not find generated artwork grid for '{prefix}'.")
 
 
-def _crop_panel(grid_img: Image.Image, col: int, row: int) -> Image.Image:
+def _crop_panel(grid_img: Image.Image, col: int, row: int, rows: int = 3) -> Image.Image:
     gw, gh = grid_img.size
     pw = gw / 3.0
-    ph = gh / 3.0
+    ph = gh / float(rows)
     # Trim 4% inset from every edge of the 3x3 cell so grid borders never bleed in.
     inset_x = pw * 0.045
     inset_y = ph * 0.045
@@ -230,7 +230,7 @@ def _apply_poster_typography(panel: Image.Image, spec: dict) -> Image.Image:
 
 def build_sheets() -> None:
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
-    grids = {key: Image.open(_find_grid_file(key)) for key in ("a1", "a2", "b1", "b2")}
+    grids = {key: Image.open(_find_grid_file(key)) for key in ("a1", "a2", "b1", "b2", "bolly")}
 
     sheet_a = Image.new("RGB", (SHEET_W, SHEET_H), (0, 0, 0))
     sheet_b = Image.new("RGB", (SHEET_W, SHEET_H), (0, 0, 0))
@@ -240,7 +240,8 @@ def build_sheets() -> None:
         idx = item["index"]
         local_idx = idx if item["sheet"] == "A" else (idx - 18)
         grid_col, grid_row = item["cell"]
-        panel = _crop_panel(grids[item["grid"]], grid_col, grid_row)
+        grid_rows = 2 if item["grid"] == "bolly" else 3
+        panel = _crop_panel(grids[item["grid"]], grid_col, grid_row, rows=grid_rows)
         poster = _apply_poster_typography(panel, item)
 
         sheet_col = local_idx % 6

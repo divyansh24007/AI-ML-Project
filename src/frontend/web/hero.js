@@ -77,7 +77,7 @@ function runIntroAnimations() {
 function initCssFallbackHero({ items, sheetW, sheetH, updateHud, onSelectMovie }) {
   const canvas = document.getElementById("hero-canvas");
   const cssStage = document.getElementById("hero-css-stage");
-  if (!cssStage) return { setHeroActive() {}, refreshScores: async () => {} };
+  if (!cssStage) return { setHeroActive() {} };
 
   if (canvas) canvas.classList.add("is-hidden");
   cssStage.classList.remove("is-hidden");
@@ -112,23 +112,15 @@ function initCssFallbackHero({ items, sheetW, sheetH, updateHud, onSelectMovie }
     btn.style.zIndex = String(visibleCount - i);
 
     const baseTransform = `rotateY(-24deg) scale(${baseScale.toFixed(3)})`;
-    btn.dataset.baseTransform = baseTransform;
-    btn.dataset.liftTransform = `translateY(-76px) translateZ(44px) rotateY(-18deg) scale(${(baseScale * 1.05).toFixed(3)})`;
     btn.style.transform = `translateY(260px) ${baseTransform}`;
 
     setTimeout(() => {
       btn.style.transform = baseTransform;
     }, 220 + (visibleCount - i) * 32);
 
-    btn.addEventListener("pointerenter", () => {
-      updateHud({ item });
-    });
-    btn.addEventListener("pointerleave", () => {
-      updateHud(null);
-    });
-    btn.addEventListener("click", () => {
-      onSelectMovie(item.movie.movie_id);
-    });
+    btn.addEventListener("pointerenter", () => updateHud({ item }));
+    btn.addEventListener("pointerleave", () => updateHud(null));
+    btn.addEventListener("click", () => onSelectMovie(item.movie.movie_id));
 
     cssStage.appendChild(btn);
     cards.push({ btn, item, slot: i });
@@ -175,30 +167,17 @@ function initCssFallbackHero({ items, sheetW, sheetH, updateHud, onSelectMovie }
       active = Boolean(val);
       if (!active) updateHud(null);
     },
-    async refreshScores(userId) {
-      try {
-        const res = await fetch(`/api/v1/posters?user_id=${encodeURIComponent(userId)}`);
-        if (!res.ok) return;
-        const data = await res.json();
-        const bySlot = new Map((data.items || []).map((it) => [it.slot, it]));
-        cards.forEach((c) => {
-          const updated = bySlot.get(c.slot);
-          if (updated) c.item = updated;
-        });
-      } catch (err) {
-        console.warn("Could not refresh hero scores:", err);
-      }
-    },
   };
 }
 
-export async function initHeroScene({ getActiveUserId, initialPosters, onSelectMovie }) {
+export async function initHeroScene({ initialPosters, onSelectMovie }) {
   const canvas = document.getElementById("hero-canvas");
   const hud = document.getElementById("hero-hover-hud");
+  const hudIndustry = document.getElementById("hud-industry");
   const hudKicker = document.getElementById("hud-kicker");
   const hudTitle = document.getElementById("hud-title");
+  const hudMl = document.getElementById("hud-ml");
   const hudCommunity = document.getElementById("hud-community");
-  const hudSvd = document.getElementById("hud-svd");
 
   runIntroAnimations();
 
@@ -213,29 +192,28 @@ export async function initHeroScene({ getActiveUserId, initialPosters, onSelectM
     const { item } = book;
     const m = item.movie;
     const genres = (m.genres || []).slice(0, 3).join(" · ") || "Catalogue";
+    const isBolly = m.industry === "Bollywood";
+    hudIndustry.textContent = isBolly ? "Bollywood" : "Global";
+    hudIndustry.classList.toggle("is-bollywood", isBolly);
     hudKicker.textContent = `${m.year || "—"} · ${genres}`;
     hudTitle.textContent = m.title;
-    hudCommunity.textContent = `MovieLens Avg: ★ ${Number(m.community_mean || 0).toFixed(2)} (${m.community_count || 0})`;
-    hudSvd.textContent = item.predicted_rating != null
-      ? `SVD Est: ★ ${Number(item.predicted_rating).toFixed(2)}`
-      : "SVD Est: ★ —";
+    hudMl.textContent = item.predicted_rating != null
+      ? `ML Consensus: ★ ${Number(item.predicted_rating).toFixed(2)}`
+      : "ML Consensus: ★ —";
+    hudCommunity.textContent = `Dataset Avg: ★ ${Number(m.community_mean || 0).toFixed(2)} (${m.community_count || 0})`;
     hud.classList.remove("is-hidden");
-  }
-
-  async function loadPostersMetadata(userId) {
-    const res = await fetch(`/api/v1/posters?user_id=${encodeURIComponent(userId)}`);
-    if (!res.ok) throw new Error("Failed to load poster manifest");
-    return res.json();
   }
 
   let posterData = initialPosters;
   try {
     if (!posterData) {
-      posterData = await loadPostersMetadata(getActiveUserId());
+      const res = await fetch("/api/v1/posters");
+      if (!res.ok) throw new Error("Failed to load poster manifest");
+      posterData = await res.json();
     }
   } catch (err) {
     console.error("Failed to fetch hero posters:", err);
-    return { setHeroActive() {}, refreshScores: async () => {} };
+    return { setHeroActive() {} };
   }
 
   const items = posterData.items || [];
@@ -262,7 +240,7 @@ export async function initHeroScene({ getActiveUserId, initialPosters, onSelectM
     sheetA.colorSpace = THREE.SRGBColorSpace;
     sheetB.colorSpace = THREE.SRGBColorSpace;
   } catch (err) {
-    console.warn("WebGL 3D renderer/textures unavailable, activating CSS 3D fallback:", err);
+    console.warn("WebGL 3D renderer unavailable, activating CSS 3D fallback:", err);
     if (renderer) {
       try {
         renderer.dispose();
@@ -505,22 +483,6 @@ export async function initHeroScene({ getActiveUserId, initialPosters, onSelectM
       if (!activeHero) {
         document.body.style.cursor = "";
         updateHud(null);
-      }
-    },
-    async refreshScores(userId) {
-      try {
-        const refreshed = await loadPostersMetadata(userId);
-        const bySlot = new Map((refreshed.items || []).map((it) => [it.slot, it]));
-        books.forEach((b) => {
-          const updated = bySlot.get(b.index);
-          if (updated) {
-            b.item = updated;
-            b.mesh.userData.item = updated;
-          }
-        });
-        if (hoveredBook) updateHud(hoveredBook);
-      } catch (err) {
-        console.warn("Could not refresh hero scores:", err);
       }
     },
   };

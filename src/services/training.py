@@ -20,7 +20,6 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from src.core.config import (
     BUNDLE_PATH,
-    MODEL_DIR,
     OUTPUT_DIR,
     RANDOM_STATE,
     RATING_MAX,
@@ -58,13 +57,14 @@ REQUIRED_BUNDLE_KEYS = {
     "ridge",
     "random_forest",
     "svd",
+    "ridge_neutral_user_offset",
+    "median_user_history_count",
     "metrics",
     "best_model_name",
-    "best_personalization_model",
     "genre_names",
     "genre_cols",
     "stats",
-    "user_ids",
+    "train_stats",
     "movie_ids",
 }
 
@@ -77,7 +77,7 @@ def compute_metric_row(
     split_kind: str,
     seed: int,
     run_id: str,
-    supports_personalization: bool,
+    supports_latent_similarity: bool,
 ) -> dict:
     """Compute clipped rating evaluation metrics matching Phase 1 display bounds."""
     clipped = np.clip(np.asarray(predicted, dtype=float), RATING_MIN, RATING_MAX)
@@ -91,7 +91,7 @@ def compute_metric_row(
         "seed": int(seed),
         "sample_count": int(len(y_true)),
         "run_id": run_id,
-        "supports_personalization": bool(supports_personalization),
+        "supports_latent_similarity": bool(supports_latent_similarity),
     }
 
 
@@ -105,7 +105,7 @@ def _evaluate_models_on_split(
     run_id: str,
     train_full_rf: bool = True,
 ) -> tuple[list[dict], dict[str, object], dict[str, np.ndarray]]:
-    """Train all Phase 1 models on train partition only and evaluate on held-out test partition."""
+    """Train all models on train partition only and evaluate on held-out test partition."""
     y_train = train["rating"].to_numpy(dtype=float)
     y_test = test["rating"].to_numpy(dtype=float)
 
@@ -120,11 +120,11 @@ def _evaluate_models_on_split(
             split_kind=split_kind,
             seed=seed,
             run_id=run_id,
-            supports_personalization=False,
+            supports_latent_similarity=False,
         )
     ]
 
-    # 2) Ridge Regression (additive userId + movieId + year + genres)
+    # 2) Ridge Regression (regularized userId + movieId + year + genres)
     numeric_cols = ["year"] + genre_cols
     preprocessor = ColumnTransformer(
         transformers=[
@@ -148,13 +148,20 @@ def _evaluate_models_on_split(
             split_kind=split_kind,
             seed=seed,
             run_id=run_id,
-            supports_personalization=False,
+            supports_latent_similarity=False,
         )
     )
+
+    # Exact average user bias from fitted Ridge OHE coefficients for neutral movie-level prediction
+    ohe = ridge.named_steps["preprocess"].named_transformers_["ids"]
+    n_train_users = len(ohe.categories_[0])
+    user_coefs = ridge.named_steps["model"].coef_[:n_train_users]
+    ridge_neutral_user_offset = float(np.mean(user_coefs)) if n_train_users > 0 else 0.0
 
     # 3) Random Forest Regressor (leakage-safe leave-one-out history features)
     rf_train_x, train_stats = build_history_features_fit(train, genre_cols)
     rf_test_x = build_history_features_infer(test, train_stats, genre_cols)
+    median_user_count = float(np.median(list(train_stats["user_count"].values()))) if train_stats["user_count"] else 20.0
     random_forest = RandomForestRegressor(
         n_estimators=100 if train_full_rf else 50,
         max_depth=18,
@@ -173,11 +180,11 @@ def _evaluate_models_on_split(
             split_kind=split_kind,
             seed=seed,
             run_id=run_id,
-            supports_personalization=False,
+            supports_latent_similarity=False,
         )
     )
 
-    # 4) Matrix Factorization / Biased SVD (user x item latent interaction model)
+    # 4) Matrix Factorization / Biased SVD
     svd = BiasedSVDRecommender(
         n_factors=20,
         reg_bias=5.0,
@@ -206,7 +213,7 @@ def _evaluate_models_on_split(
             split_kind=split_kind,
             seed=seed,
             run_id=run_id,
-            supports_personalization=True,
+            supports_latent_similarity=True,
         )
     )
 
@@ -214,6 +221,9 @@ def _evaluate_models_on_split(
         "ridge": ridge,
         "random_forest": random_forest,
         "svd": svd,
+        "train_stats": train_stats,
+        "ridge_neutral_user_offset": ridge_neutral_user_offset,
+        "median_user_history_count": median_user_count,
         "rf_feature_names": list(rf_train_x.columns),
     }
     predictions = {
@@ -247,7 +257,7 @@ def _plot_outputs(
     plt.figure(figsize=(8.2, 4.8))
     counts = ratings["rating"].value_counts().sort_index()
     plt.bar([str(x) for x in counts.index], counts.values, color="#6C63FF")
-    plt.title("Distribution of MovieLens User Ratings", fontsize=14, weight="bold")
+    plt.title("Distribution of Ratings (MovieLens + Bollywood)", fontsize=14, weight="bold")
     plt.xlabel("Rating (0.5 to 5.0 stars)")
     plt.ylabel("Number of ratings")
     plt.tight_layout()
@@ -262,7 +272,7 @@ def _plot_outputs(
     avg_genre = genre_rows.groupby("genre")["rating"].mean().sort_values()
     plt.figure(figsize=(8.2, 6.2))
     avg_genre.plot(kind="barh", color="#16A6A1")
-    plt.title("Average MovieLens Rating by Genre", fontsize=14, weight="bold")
+    plt.title("Average Rating by Genre", fontsize=14, weight="bold")
     plt.xlabel("Average rating (out of 5)")
     plt.ylabel("Genre")
     plt.tight_layout()
@@ -273,13 +283,13 @@ def _plot_outputs(
     popular = movies.sort_values("movie_count", ascending=False).head(12).sort_values("movie_count")
     plt.figure(figsize=(9.2, 6.0))
     plt.barh(popular["title"].str.slice(0, 40), popular["movie_count"], color="#E3B341")
-    plt.title("Most Rated Movies in MovieLens latest-small", fontsize=14, weight="bold")
+    plt.title("Most Rated Titles in Dataset", fontsize=14, weight="bold")
     plt.xlabel("Number of ratings")
     plt.tight_layout()
     plt.savefig(output_dir / "most_rated_movies.png", dpi=170)
     plt.close()
 
-    # 4) Model comparison (all 4 models)
+    # 4) Model comparison
     metrics_df = pd.DataFrame(metrics).sort_values("RMSE")
     x = np.arange(len(metrics_df))
     width = 0.35
@@ -294,7 +304,7 @@ def _plot_outputs(
     plt.savefig(output_dir / "model_comparison.png", dpi=170)
     plt.close()
 
-    # 5) Actual vs Predicted with jitter + mean trend curve
+    # 5) Actual vs Predicted with jitter + mean curve
     pred = np.clip(np.asarray(best_prediction, dtype=float), RATING_MIN, RATING_MAX)
     rng = np.random.default_rng(RANDOM_STATE)
     jitter = rng.uniform(-0.08, 0.08, size=len(y_test))
@@ -305,7 +315,7 @@ def _plot_outputs(
     plt.plot([0.5, 5.0], [0.5, 5.0], "--", color="#E45757", linewidth=1.8, label="Ideal y = x")
     plt.xlim(0.3, 5.2)
     plt.ylim(0.5, 5.1)
-    plt.xlabel("Actual MovieLens rating (jittered)")
+    plt.xlabel("Actual rating (jittered)")
     plt.ylabel("Predicted rating")
     plt.title(f"Actual vs Predicted — {best_model_name}", fontsize=13, weight="bold")
     plt.legend()
@@ -332,7 +342,7 @@ def _plot_outputs(
     plt.figure(figsize=(8.2, 5.2))
     importances.plot(kind="barh", color="#E3B341")
     plt.title("Top Random Forest Feature Importances", fontsize=13, weight="bold")
-    plt.xlabel("Relative importance (Gini / variance reduction)")
+    plt.xlabel("Relative importance")
     plt.tight_layout()
     plt.savefig(output_dir / "feature_importance.png", dpi=170)
     plt.close()
@@ -351,11 +361,10 @@ def train_and_save(
     bundle_path: Path = BUNDLE_PATH,
     output_dir: Path = OUTPUT_DIR,
 ) -> dict:
-    """Train all Phase 1 models on MovieLens ratings, evaluate splits, save bundle & charts."""
+    """Train all models on MovieLens + Bollywood ratings, evaluate splits, save bundle & charts."""
     ds = dataset if dataset is not None else load_dataset(download=True)
     if bundle_path.exists() and not force:
-        bundle = load_validated_bundle(bundle_path=bundle_path, expected_fingerprint=ds.report.fingerprint)
-        return bundle
+        return load_validated_bundle(bundle_path=bundle_path, expected_fingerprint=ds.report.fingerprint)
 
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     train_df, test_df = create_rating_split(ds.merged, test_size=TEST_SIZE, random_state=RANDOM_STATE)
@@ -375,14 +384,6 @@ def train_and_save(
     best_model_name = str(metrics_df.iloc[0]["Model"])
     best_prediction = predictions_by_name[best_model_name]
 
-    personal_rows = [row for row in metrics if row["supports_personalization"]]
-    best_personalization_model = (
-        min(personal_rows, key=lambda r: r["RMSE"])["Model"]
-        if personal_rows
-        else "Matrix Factorization (SVD)"
-    )
-
-    # Secondary honest splits (never mixed into primary comparison table)
     temp_train, temp_test = create_temporal_split(ds.merged, test_size=TEST_SIZE)
     temp_metrics, _, _ = _evaluate_models_on_split(
         temp_train,
@@ -404,17 +405,7 @@ def train_and_save(
         train_full_rf=False,
     )
     secondary_metrics = temp_metrics + cold_metrics
-
-    # Fit serving SVD on all available ratings? Wait: for honest UI ground-truth checks vs
-    # serving predictions, keep serving stats from full ratings and also retain test_pairs index
-    # or train serving SVD on full ratings while clearly storing primary metrics from 80/20 split!
-    # Wait: PRD Section 6.2 & 7 says: "Do not imply the historical rating is an independent test
-    # observation unless it is in the held-out partition for the relevant evaluation."
-    # Keeping the split-trained models OR also recording held-out test pair keys lets us tell the user!
-    # Even better: keep the 80/20 trained models in the bundle so predictions reflect the exact
-    # evaluated models AND record test_pairs (set of (userId, movieId) in held-out 20% test split)!
     full_stats = compute_history_stats(ds.ratings)
-    held_out_pairs = {(int(r.userId), int(r.movieId)) for r in test_df[["userId", "movieId"]].itertuples(index=False)}
 
     bundle = {
         "schema_version": SCHEMA_VERSION,
@@ -427,25 +418,26 @@ def train_and_save(
         "ridge": fitted_models["ridge"],
         "random_forest": fitted_models["random_forest"],
         "svd": fitted_models["svd"],
+        "train_stats": fitted_models["train_stats"],
+        "ridge_neutral_user_offset": fitted_models["ridge_neutral_user_offset"],
+        "median_user_history_count": fitted_models["median_user_history_count"],
         "rf_feature_names": fitted_models["rf_feature_names"],
         "metrics": metrics,
         "secondary_metrics": secondary_metrics,
         "best_model_name": best_model_name,
-        "best_personalization_model": best_personalization_model,
         "genre_names": ds.genre_names,
         "genre_cols": ds.genre_cols,
         "stats": full_stats,
-        "held_out_pairs": held_out_pairs,
-        "user_ids": sorted(int(x) for x in ds.ratings["userId"].unique()),
         "movie_ids": sorted(int(x) for x in ds.movies["movieId"].unique()),
         "dataset_rows": int(len(ds.ratings)),
         "movie_count": int(ds.movies["movieId"].nunique()),
+        "bollywood_movies_count": int(ds.report.bollywood_movies_count),
+        "bollywood_ratings_count": int(ds.report.bollywood_ratings_count),
         "user_count": int(ds.ratings["userId"].nunique()),
         "tags_rows": int(ds.report.tags_rows),
         "train_rows": int(len(train_df)),
         "test_rows": int(len(test_df)),
         "library_versions": {
-            "python": f"{np.__version__}",
             "numpy": np.__version__,
             "pandas": pd.__version__,
             "scikit_learn": sklearn.__version__,
@@ -480,7 +472,7 @@ def train_and_save(
     summary_payload = {
         k: v
         for k, v in bundle.items()
-        if k not in {"ridge", "random_forest", "svd", "stats", "held_out_pairs"}
+        if k not in {"ridge", "random_forest", "svd", "stats", "train_stats"}
     }
     with (output_dir / "training_summary.json").open("w", encoding="utf-8") as fh:
         json.dump(summary_payload, fh, indent=2)

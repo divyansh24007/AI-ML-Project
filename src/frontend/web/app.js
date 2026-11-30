@@ -1,4 +1,4 @@
-import { initHeroScene } from "/static/hero.js?v=4";
+import { initHeroScene } from "/static/hero.js?v=5";
 
 function esc(value) {
   return String(value ?? "")
@@ -10,47 +10,44 @@ function esc(value) {
 }
 
 const state = {
-  userId: 1,
   activeTab: "predictor",
-  selectedMovieId: 318,
+  selectedMovieId: 73881, // Default showcase movie: 3 Idiots (or Shawshank via quick pick)
   posterManifestByMovieId: new Map(),
   sheetW: 2336,
   sheetH: 1744,
-  userIds: [],
-  featuredUsers: [],
   insightsLoaded: false,
   evaluationLoaded: false,
   heroController: null,
+  autocompleteTimer: null,
+  spotlightTimer: null,
 };
 
 const el = {
   heroStage: document.getElementById("hero-stage"),
   workspaceStage: document.getElementById("workspace-stage"),
-  heroUserId: document.getElementById("hero-user-id"),
-  heroUserBtn: document.getElementById("hero-user-btn"),
   backToHeroBtn: document.getElementById("back-to-hero-btn"),
-  userSelect: document.getElementById("user-select"),
-  profileHeading: document.getElementById("profile-heading"),
-  profileStatsText: document.getElementById("profile-stats-text"),
-  profileGenres: document.getElementById("profile-genres"),
+  heroSearchBtn: document.getElementById("hero-search-btn"),
+  studioDatasetBadge: document.getElementById("studio-dataset-badge"),
   wsAlert: document.getElementById("ws-alert"),
   searchForm: document.getElementById("search-form"),
   searchInput: document.getElementById("search-input"),
+  searchIndustry: document.getElementById("search-industry"),
   modelSelect: document.getElementById("model-select"),
+  liveAutocomplete: document.getElementById("live-autocomplete"),
   searchMatches: document.getElementById("search-matches"),
   predictionResult: document.getElementById("prediction-result"),
-  foryouUserLabel: document.getElementById("foryou-user-label"),
-  foryouGenre: document.getElementById("foryou-genre"),
-  foryouMinRatings: document.getElementById("foryou-min-ratings"),
-  foryouLimit: document.getElementById("foryou-limit"),
-  foryouGrid: document.getElementById("foryou-grid"),
+  discoverIndustry: document.getElementById("discover-industry"),
+  discoverGenre: document.getElementById("discover-genre"),
+  discoverEra: document.getElementById("discover-era"),
+  discoverMinRatings: document.getElementById("discover-min-ratings"),
+  discoverSort: document.getElementById("discover-sort"),
+  discoverGrid: document.getElementById("discover-grid"),
   insightsContent: document.getElementById("insights-content"),
   evaluationContent: document.getElementById("evaluation-content"),
-  profileModal: document.getElementById("profile-modal"),
-  modalUserSelect: document.getElementById("modal-user-select"),
-  modalFeaturedUsers: document.getElementById("modal-featured-users"),
-  modalCloseBtn: document.getElementById("modal-close-btn"),
-  modalApplyBtn: document.getElementById("modal-apply-btn"),
+  spotlightModal: document.getElementById("spotlight-modal"),
+  spotlightCloseBtn: document.getElementById("spotlight-close-btn"),
+  spotlightInput: document.getElementById("spotlight-input"),
+  spotlightResults: document.getElementById("spotlight-results"),
 };
 
 function showAlert(message) {
@@ -109,12 +106,12 @@ function switchTab(tabName) {
     btn.classList.toggle("is-active", active);
     btn.setAttribute("aria-selected", active ? "true" : "false");
   });
-  ["predictor", "for-you", "insights", "evaluation", "about"].forEach((id) => {
+  ["predictor", "discover", "insights", "evaluation", "about"].forEach((id) => {
     const panel = document.getElementById(`panel-${id}`);
     if (panel) panel.classList.toggle("is-hidden", id !== tabName);
   });
 
-  if (tabName === "for-you") loadRecommendations();
+  if (tabName === "discover") loadDiscover();
   if (tabName === "insights" && !state.insightsLoaded) loadInsights();
   if (tabName === "evaluation" && !state.evaluationLoaded) loadEvaluation();
 }
@@ -137,54 +134,32 @@ function renderPosterArt(movie) {
     `;
   }
   const genresText = (movie.genres || []).slice(0, 3).join(" · ") || "Catalogue Entry";
+  const isBolly = movie.industry === "Bollywood";
   return `
-    <div class="poster-art poster-typographic">
-      <div class="pt-year">${esc(movie.year || "—")} · MOVIELENS #${esc(movie.movie_id)}</div>
+    <div class="poster-art poster-typographic ${isBolly ? "is-bollywood" : ""}">
+      <div class="pt-year">${esc(movie.year || "—")} · ${isBolly ? "BOLLYWOOD" : "MOVIELENS"} #${esc(movie.movie_id)}</div>
       <div class="pt-title">${esc(movie.title)}</div>
       <div class="pt-genres">${esc(genresText)}</div>
     </div>
   `;
 }
 
-async function setActiveUser(newUserId) {
-  state.userId = Number(newUserId);
-  el.heroUserId.textContent = String(state.userId);
-  el.userSelect.value = String(state.userId);
-  el.modalUserSelect.value = String(state.userId);
-  el.foryouUserLabel.textContent = `User #${state.userId}`;
-  await loadUserProfile(state.userId);
-  if (state.heroController) state.heroController.refreshScores(state.userId);
-  if (state.selectedMovieId) await runPrediction(state.selectedMovieId);
-  if (state.activeTab === "for-you") await loadRecommendations();
-}
-
-async function loadUserProfile(userId) {
-  try {
-    const profile = await apiGet(`/api/v1/users/${userId}`);
-    el.profileHeading.textContent = `User #${profile.user_id}`;
-    el.profileStatsText.textContent = `${profile.rating_count.toLocaleString()} ratings · Historical mean ★ ${Number(profile.mean_rating).toFixed(2)}/5`;
-    const chips = Object.entries(profile.genre_affinities || {})
-      .slice(0, 4)
-      .map(([g, mean]) => `<span class="badge badge-accent">${esc(g)}: ★ ${Number(mean).toFixed(2)}</span>`)
-      .join("");
-    el.profileGenres.innerHTML = chips || `<span class="muted">No genre breakdown</span>`;
-  } catch (err) {
-    showAlert(err.message);
-  }
-}
-
 async function handleSearch(query) {
   showAlert("");
+  el.liveAutocomplete.classList.add("is-hidden");
   try {
-    const data = await apiGet(`/api/v1/movies/search?q=${encodeURIComponent(query)}&limit=16`);
+    const industry = el.searchIndustry.value;
+    const data = await apiGet(
+      `/api/v1/movies/search?q=${encodeURIComponent(query)}&industry=${encodeURIComponent(industry)}&limit=16`
+    );
     const items = data.items || [];
     if (items.length === 0) {
       el.searchMatches.classList.add("is-hidden");
       el.searchMatches.innerHTML = "";
       el.predictionResult.innerHTML = `
         <div class="empty-state">
-          No matching movie found for <strong>${esc(query)}</strong> in MovieLens latest-small.
-          Try a partial title, MovieLens ID (e.g., <code>318</code>), or IMDb ID (e.g., <code>tt0111161</code>).
+          No matching movie found for <strong>${esc(query)}</strong> in ${esc(industry === "All" ? "the catalogue" : industry)}.
+          Try another title (e.g., <code>3 Idiots</code>, <code>Dangal</code>, <code>Inception</code>) or IMDb ID (e.g., <code>tt1187043</code>).
         </div>
       `;
       return;
@@ -198,7 +173,7 @@ async function handleSearch(query) {
           (m, idx) => `
           <button type="button" class="match-btn ${idx === 0 ? "is-selected" : ""}" data-pick-movie="${m.movie_id}">
             <strong>${esc(m.title)}</strong>
-            <span>ID ${m.movie_id} · ★ ${Number(m.community_mean || 0).toFixed(2)} (${m.community_count}) · ${esc((m.genres || []).slice(0, 2).join(", "))}</span>
+            <span>${esc(m.industry)} · ★ ${Number(m.community_mean || 0).toFixed(2)} (${m.community_count}) · ${esc((m.genres || []).slice(0, 2).join(", "))}</span>
           </button>
         `
         )
@@ -219,7 +194,6 @@ async function runPrediction(movieId) {
   showAlert("");
   try {
     const data = await apiPost("/api/v1/predict", {
-      user_id: state.userId,
       movie_id: state.selectedMovieId,
       model_name: el.modelSelect.value,
     });
@@ -231,133 +205,198 @@ async function runPrediction(movieId) {
 
 function renderPredictionResult(data) {
   const m = data.movie;
+  const isBolly = m.industry === "Bollywood";
   const imdbUrl = m.imdb_id ? `https://www.imdb.com/title/${encodeURIComponent(m.imdb_id)}/` : null;
   const tagsHtml = (m.tags || []).length
     ? `<div class="tag-list">${m.tags.map((t) => `<span class="tag-pill">${esc(t)}</span>`).join("")}</div>`
-    : `<p class="muted" style="margin:6px 0 0;font-size:12px;">No community tags recorded for this movie.</p>`;
-
-  const actualHtml =
-    data.actual_rating != null
-      ? `
-        <div class="kpi-card">
-          <div class="kpi-label">Actual Historical Rating (User #${esc(data.user_id)})</div>
-          <div class="kpi-value" style="color: var(--positive)">★ ${Number(data.actual_rating).toFixed(1)} / 5</div>
-          <div class="kpi-note">${esc(data.actual_rating_source)} · Error |actual−est| = ${Math.abs(data.actual_rating - data.estimate).toFixed(2)}</div>
-        </div>
-      `
-      : `
-        <div class="kpi-card">
-          <div class="kpi-label">Actual Historical Rating (User #${esc(data.user_id)})</div>
-          <div class="kpi-value" style="font-size:18px;color:var(--text-secondary)">Not yet rated</div>
-          <div class="kpi-note">User #${esc(data.user_id)} has no observed rating for this movie in MovieLens.</div>
-        </div>
-      `;
+    : `<p class="muted" style="margin:4px 0 0;font-size:12px;">No community tags recorded for this title.</p>`;
 
   const fallbackBadge = data.is_fallback
-    ? `<span class="badge badge-warning">Fallback Used</span> <span class="muted">${esc(data.fallback_reason || "")}</span>`
-    : `<span class="badge badge-positive">Direct Model Estimate</span>`;
+    ? `<span class="badge badge-warning">Cold-Start Fallback</span>`
+    : `<span class="badge badge-positive">${esc(data.confidence_label)}</span>`;
 
-  const modelCards = Object.entries(data.predictions_by_model || {})
-    .map(
-      ([name, val]) => `
-      <div class="model-pill-card ${name === data.selected_model ? "is-selected" : ""}">
-        <div class="kpi-label">${esc(name)}</div>
-        <div class="kpi-value" style="font-size:22px;">★ ${Number(val).toFixed(2)}</div>
-        <div class="kpi-note">${name === data.selected_model ? "Selected model" : "Comparator"}</div>
+  const industryBadge = isBolly
+    ? `<span class="badge badge-bollywood">Bollywood</span>`
+    : `<span class="badge badge-neutral">Global Cinema</span>`;
+
+  const starFillPct = Math.max(0, Math.min(100, ((data.estimate - 0.5) / 4.5) * 100));
+  const commAvg = Number(m.community_mean || 0);
+
+  const modelOrder = [
+    "Ensemble Consensus",
+    "Matrix Factorization (SVD)",
+    "Ridge Regression",
+    "Random Forest Regressor",
+    "Global Mean Baseline",
+  ];
+
+  const modelRowsHtml = modelOrder
+    .filter((name) => data.predictions_by_model && data.predictions_by_model[name] != null)
+    .map((name) => {
+      const score = Number(data.predictions_by_model[name]);
+      const delta = score - commAvg;
+      const deltaLabel = m.community_count > 0 ? `${delta >= 0 ? "+" : ""}${delta.toFixed(2)} vs avg` : "";
+      const fillPct = Math.max(4, Math.min(100, ((score - 0.5) / 4.5) * 100));
+      const desc = data.model_explanations?.[name] || "";
+      const isSelected = name === data.selected_model;
+      return `
+        <div class="model-row-card ${isSelected ? "is-selected" : ""}">
+          <div class="model-row-head">
+            <div>
+              <strong>${esc(name)}</strong>
+              ${isSelected ? `<span class="badge badge-accent" style="margin-left:6px;">Active</span>` : ""}
+            </div>
+            <div>
+              <span class="model-row-score">★ ${score.toFixed(2)}</span>
+              ${deltaLabel ? `<span class="model-row-delta">${esc(deltaLabel)}</span>` : ""}
+            </div>
+          </div>
+          <div class="star-meter"><div class="star-meter-fill" style="width:${fillPct.toFixed(1)}%"></div></div>
+          <p class="model-row-desc">${esc(desc)}</p>
+        </div>
+      `;
+    })
+    .join("");
+
+  const similarHtml = (data.similar_movies || []).length
+    ? `
+      <div class="card">
+        <h3>Similar Movies in SVD Latent Space</h3>
+        <p class="muted" style="margin:0 0 8px;font-size:13px;">
+          Nearest neighbors computed from cosine similarity across Matrix Factorization's 20 learned item dimensions.
+        </p>
+        <div class="similar-grid">
+          ${data.similar_movies
+            .map(
+              (s) => `
+              <button type="button" class="similar-card" data-jump-movie="${s.movie.movie_id}">
+                <div>
+                  <div style="display:flex;justify-content:space-between;gap:6px;align-items:center;">
+                    <span class="badge ${s.movie.industry === "Bollywood" ? "badge-bollywood" : "badge-neutral"}">${esc(s.movie.industry)}</span>
+                    <span class="muted" style="font-size:11px;">${Math.round(s.similarity * 100)}% match</span>
+                  </div>
+                  <strong style="display:block;margin-top:8px;font-size:13px;line-height:1.3;">${esc(s.movie.title)}</strong>
+                </div>
+                <div style="font-size:12px;color:var(--accent);font-weight:600;">
+                  Est ★ ${Number(s.predicted_rating).toFixed(2)} · Avg ★ ${Number(s.movie.community_mean || 0).toFixed(2)}
+                </div>
+              </button>
+            `
+            )
+            .join("")}
+        </div>
       </div>
     `
-    )
-    .join("");
+    : "";
 
   el.predictionResult.innerHTML = `
     <div class="poster-frame">
       ${renderPosterArt(m)}
       <div class="poster-meta-footer">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">${industryBadge}<span class="badge badge-neutral">${esc(m.year || "Year unknown")}</span></div>
         <div><strong>MovieLens ID:</strong> ${esc(m.movie_id)}${m.imdb_id ? ` · <strong>IMDb:</strong> ${esc(m.imdb_id)}` : ""}</div>
         <div><strong>Genres:</strong> ${esc((m.genres || []).join(" · ") || "None listed")}</div>
         <div>
-          <strong>Community tags</strong> <span class="muted">(historical user tags):</span>
+          <strong>Community tags:</strong>
           ${tagsHtml}
         </div>
         ${
           imdbUrl
-            ? `<a class="btn-secondary" href="${imdbUrl}" target="_blank" rel="noopener noreferrer">Open on IMDb ↗ (lookup link only)</a>`
-            : `<span class="muted">No IMDb link mapped in links.csv</span>`
+            ? `<a class="btn-secondary" href="${imdbUrl}" target="_blank" rel="noopener noreferrer">Open on IMDb ↗ (lookup link)</a>`
+            : `<span class="muted">No IMDb link mapped</span>`
         }
       </div>
     </div>
 
     <div>
-      <div class="card">
+      <div class="card verdict-hero">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;">
           <div>
-            <span class="badge badge-neutral">${esc(m.year || "Year unknown")}</span>
-            <h3 style="font-family:var(--font-serif);font-size:30px;font-weight:400;margin:8px 0 4px;">${esc(m.title)}</h3>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              ${industryBadge}
+              <span class="badge badge-accent">${esc(data.verdict_tier)}</span>
+              ${fallbackBadge}
+            </div>
+            <h3 style="font-family:var(--font-serif);font-size:32px;font-weight:400;margin:10px 0 4px;">${esc(m.title)}</h3>
+            ${data.fallback_reason ? `<p class="muted" style="margin:4px 0 0;font-size:12px;">${esc(data.fallback_reason)}</p>` : ""}
           </div>
-          <div>${fallbackBadge}</div>
         </div>
 
         <div class="kpi-grid" style="margin-top:16px;">
-          <div class="kpi-card">
-            <div class="kpi-label">Model Estimate (${esc(data.selected_model)})</div>
-            <div class="kpi-value" style="color:var(--accent)">★ ${Number(data.estimate).toFixed(2)} / 5</div>
-            <div class="kpi-note">0.5–5.0 star scale · User #${esc(data.user_id)}</div>
+          <div class="kpi-card is-primary">
+            <div class="kpi-label">Selected ML Prediction (${esc(data.selected_model)})</div>
+            <div class="kpi-value" style="color:var(--accent)">★ ${Number(data.estimate).toFixed(2)} <span style="font-size:15px;color:var(--text-secondary)">/ 5.0</span></div>
+            <div class="star-meter"><div class="star-meter-fill" style="width:${starFillPct.toFixed(1)}%"></div></div>
+            <div class="kpi-note">Neutral audience-level estimate (0.5–5.0 scale)</div>
           </div>
-          ${actualHtml}
+
           <div class="kpi-card">
-            <div class="kpi-label">MovieLens Community Average</div>
-            <div class="kpi-value">★ ${Number(m.community_mean || 0).toFixed(2)} / 5</div>
-            <div class="kpi-note">${Number(m.community_count || 0).toLocaleString()} MovieLens ratings · Not a live IMDb score</div>
+            <div class="kpi-label">3-Model Consensus (SVD + Ridge + RF)</div>
+            <div class="kpi-value">★ ${Number(data.consensus_rating).toFixed(2)} <span style="font-size:15px;color:var(--text-secondary)">/ 5.0</span></div>
+            <div class="kpi-note">Combined average across trained ML regressors</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">Dataset Community Average</div>
+            <div class="kpi-value">★ ${commAvg.toFixed(2)} <span style="font-size:15px;color:var(--text-secondary)">/ 5.0</span></div>
+            <div class="kpi-note">${Number(m.community_count || 0).toLocaleString()} historical ratings · Not a live IMDb score</div>
           </div>
         </div>
       </div>
 
       <div class="card">
-        <h3>Compare All 4 Models</h3>
-        <p class="muted" style="margin:0 0 8px;font-size:13px;">Side-by-side estimates from all trained Phase 1 models for User #${esc(data.user_id)} on this title.</p>
-        <div class="model-grid">${modelCards}</div>
+        <h3>Model-by-Model Rating Breakdown</h3>
+        <p class="muted" style="margin:0;font-size:13px;">
+          Each algorithm estimates the expected rating differently—regularized models shrink low-sample movies gently toward the genre/dataset mean.
+        </p>
+        <div class="model-breakdown-list">${modelRowsHtml}</div>
       </div>
+
+      ${similarHtml}
     </div>
   `;
 }
 
-async function loadRecommendations() {
-  el.foryouGrid.innerHTML = `<div class="empty-state">Scoring unseen movies with Matrix Factorization (SVD)…</div>`;
+async function loadDiscover() {
+  el.discoverGrid.innerHTML = `<div class="empty-state">Ranking movies across the catalogue…</div>`;
   try {
-    const genre = el.foryouGenre.value;
-    const minRatings = el.foryouMinRatings.value;
-    const limit = el.foryouLimit.value;
+    const industry = el.discoverIndustry.value;
+    const genre = el.discoverGenre.value;
+    const era = el.discoverEra.value;
+    const minRatings = el.discoverMinRatings.value;
+    const sortBy = el.discoverSort.value;
     const data = await apiGet(
-      `/api/v1/recommend/${state.userId}?limit=${limit}&min_ratings=${minRatings}&genre=${encodeURIComponent(genre)}`
+      `/api/v1/discover?limit=16&min_ratings=${minRatings}&industry=${encodeURIComponent(industry)}&genre=${encodeURIComponent(genre)}&era=${encodeURIComponent(era)}&sort_by=${encodeURIComponent(sortBy)}`
     );
     const items = data.items || [];
     if (items.length === 0) {
-      el.foryouGrid.innerHTML = `<div class="empty-state">No unseen candidate movies matched your current filters. Try lowering minimum ratings or selecting All Genres.</div>`;
+      el.discoverGrid.innerHTML = `<div class="empty-state">No movies matched your filters. Try lowering minimum ratings or selecting All Genres/Eras.</div>`;
       return;
     }
 
-    el.foryouGrid.innerHTML = items
+    el.discoverGrid.innerHTML = items
       .map((entry) => {
         const m = entry.movie;
+        const isBolly = m.industry === "Bollywood";
         const imdbUrl = m.imdb_id ? `https://www.imdb.com/title/${encodeURIComponent(m.imdb_id)}/` : null;
         return `
           <article class="rec-card">
             <div>
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="badge ${isBolly ? "badge-bollywood" : "badge-neutral"}">${esc(m.industry)}</span>
                 <span class="badge badge-neutral">${esc(m.year || "—")}</span>
-                <span class="badge badge-accent">SVD Rank</span>
               </div>
               <h3>${esc(m.title)}</h3>
               <p class="muted" style="font-size:12px;margin:0;">${esc((m.genres || []).join(" · ") || "Catalogue")}</p>
               ${(m.tags || []).length ? `<div class="tag-list">${m.tags.slice(0, 3).map((t) => `<span class="tag-pill">${esc(t)}</span>`).join("")}</div>` : ""}
             </div>
             <div>
-              <div class="rec-score">★ ${Number(entry.score).toFixed(2)} <span style="font-size:12px;font-weight:500;color:var(--text-secondary)">/ 5 est.</span></div>
+              <div class="rec-score">★ ${Number(entry.score).toFixed(2)} <span style="font-size:12px;font-weight:500;color:var(--text-secondary)">/ 5 (${esc(entry.model_name)})</span></div>
               <div class="muted" style="font-size:12px;margin:4px 0 12px;">
-                Community avg ★ ${Number(m.community_mean || 0).toFixed(2)} (${m.community_count.toLocaleString()} ratings)
+                Dataset avg ★ ${Number(m.community_mean || 0).toFixed(2)} (${m.community_count.toLocaleString()} ratings)
               </div>
               <div class="rec-actions">
-                <button type="button" class="btn-primary" style="padding:8px 12px;font-size:12px;" data-inspect-movie="${m.movie_id}">Inspect in Predictor</button>
+                <button type="button" class="btn-primary" style="padding:8px 12px;font-size:12px;" data-inspect-movie="${m.movie_id}">Analyze in Predictor</button>
                 ${imdbUrl ? `<a class="btn-secondary" href="${imdbUrl}" target="_blank" rel="noopener noreferrer">IMDb ↗</a>` : ""}
               </div>
             </div>
@@ -375,16 +414,6 @@ async function loadInsights() {
   try {
     const data = await apiGet("/api/v1/insights");
     const r = data.validation_report;
-
-    // Populate genre filter once
-    if (el.foryouGenre.options.length <= 1) {
-      (data.genre_names || []).forEach((g) => {
-        const opt = document.createElement("option");
-        opt.value = g;
-        opt.textContent = g;
-        el.foryouGenre.appendChild(opt);
-      });
-    }
 
     const maxDist = Math.max(...data.rating_distribution.map((d) => d.count), 1);
     const distBars = data.rating_distribution
@@ -414,9 +443,9 @@ async function loadInsights() {
 
     el.insightsContent.innerHTML = `
       <div class="kpi-grid">
-        <div class="kpi-card"><div class="kpi-label">Valid Ratings</div><div class="kpi-value">${r.ratings_valid_rows.toLocaleString()}</div><div class="kpi-note">Excluded invalid rows: ${r.ratings_excluded_rows}</div></div>
-        <div class="kpi-card"><div class="kpi-label">Movies</div><div class="kpi-value">${r.movies_count.toLocaleString()}</div><div class="kpi-note">Missing title years filled: ${r.missing_year_count}</div></div>
-        <div class="kpi-card"><div class="kpi-label">Users</div><div class="kpi-value">${r.users_count.toLocaleString()}</div><div class="kpi-note">Anonymous profiles</div></div>
+        <div class="kpi-card"><div class="kpi-label">Total Valid Ratings</div><div class="kpi-value">${r.ratings_valid_rows.toLocaleString()}</div><div class="kpi-note">Includes ${r.bollywood_ratings_count.toLocaleString()} Bollywood supplement ratings</div></div>
+        <div class="kpi-card"><div class="kpi-label">Total Movies</div><div class="kpi-value">${r.movies_count.toLocaleString()}</div><div class="kpi-note">MovieLens + Bollywood combined</div></div>
+        <div class="kpi-card"><div class="kpi-label">Bollywood Titles</div><div class="kpi-value" style="color:var(--bollywood)">${r.bollywood_movies_count.toLocaleString()}</div><div class="kpi-note">Indian cinema highlights &amp; classics</div></div>
         <div class="kpi-card"><div class="kpi-label">Community Tags</div><div class="kpi-value">${r.tags_rows.toLocaleString()}</div><div class="kpi-note">${r.genres_count} genre categories</div></div>
       </div>
 
@@ -437,7 +466,7 @@ async function loadInsights() {
 
         <div class="card">
           <h3>Average Rating by Genre</h3>
-          <p class="muted" style="font-size:12px;margin:0 0 8px;">Descriptive means only; genre averages reflect popularity and selection effects.</p>
+          <p class="muted" style="font-size:12px;margin:0 0 8px;">Descriptive means only across MovieLens + Bollywood ratings.</p>
           ${genreBars}
           <details>
             <summary>Show accessible data table</summary>
@@ -453,27 +482,26 @@ async function loadInsights() {
 
       <div class="insights-grid" style="margin-top:16px;">
         <div class="card">
-          <h3>Most-Rated Titles</h3>
+          <h3>Bollywood Cinema Highlights</h3>
           <div class="table-wrap">
             <table>
               <thead><tr><th>Title</th><th>Mean</th><th>Ratings</th></tr></thead>
-              <tbody>${data.most_rated.map((m) => `<tr><td>${esc(m.title)}</td><td>★ ${m.mean.toFixed(2)}</td><td>${m.count.toLocaleString()}</td></tr>`).join("")}</tbody>
+              <tbody>${(data.bollywood_highlights || []).map((m) => `<tr><td>${esc(m.title)}</td><td>★ ${m.mean.toFixed(2)}</td><td>${m.count.toLocaleString()}</td></tr>`).join("")}</tbody>
             </table>
           </div>
         </div>
 
         <div class="card">
-          <h3>Top Community Tags (<code>tags.csv</code>)</h3>
-          <p class="muted" style="font-size:12px;margin:0 0 10px;">Community-contributed historical tags from MovieLens users (metadata only).</p>
-          <div class="tag-list">
-            ${data.top_tags.map((t) => `<span class="tag-pill">${esc(t.tag)} (${t.count})</span>`).join("")}
-          </div>
-          <h3 style="margin-top:18px;">Sample Merged Records</h3>
+          <h3>Most-Rated Titles Overall &amp; Top Tags</h3>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>User</th><th>Title</th><th>Year</th><th>Rating</th></tr></thead>
-              <tbody>${data.sample_rows.slice(0, 6).map((row) => `<tr><td>#${row.user_id}</td><td>${esc(row.title)}</td><td>${row.year}</td><td>${row.rating.toFixed(1)}</td></tr>`).join("")}</tbody>
+              <thead><tr><th>Title</th><th>Industry</th><th>Mean</th><th>Ratings</th></tr></thead>
+              <tbody>${data.most_rated.slice(0, 8).map((m) => `<tr><td>${esc(m.title)}</td><td>${esc(m.industry)}</td><td>★ ${m.mean.toFixed(2)}</td><td>${m.count.toLocaleString()}</td></tr>`).join("")}</tbody>
             </table>
+          </div>
+          <h3 style="margin-top:16px;">Top Community Tags</h3>
+          <div class="tag-list">
+            ${data.top_tags.map((t) => `<span class="tag-pill">${esc(t.tag)} (${t.count})</span>`).join("")}
           </div>
         </div>
       </div>
@@ -495,12 +523,11 @@ async function loadEvaluation() {
           <td>
             <strong>${esc(r.Model)}</strong>
             ${r.Model === data.best_model_name ? `<span class="badge badge-positive">Best RMSE</span>` : ""}
-            ${r.supports_personalization ? `<span class="badge badge-accent">Personalized Ranker</span>` : ""}
+            ${r.supports_latent_similarity ? `<span class="badge badge-accent">20D Latent Similarity</span>` : ""}
           </td>
           <td>${Number(r.MAE).toFixed(4)}</td>
           <td>${Number(r.RMSE).toFixed(4)}</td>
           <td>${Number(r.R2).toFixed(4)}</td>
-          <td>${r.supports_personalization ? "Yes (user×item)" : "No"}</td>
           <td>${Number(r.sample_count).toLocaleString()}</td>
         </tr>
       `
@@ -538,7 +565,6 @@ async function loadEvaluation() {
         <strong>Evaluation &amp; Split Caveat</strong>
         <span>
           Primary metrics use an 80/20 random rating-level split (<code>seed=${esc(data.random_state)}</code>, train=${Number(data.train_rows).toLocaleString()}, test=${Number(data.test_rows).toLocaleString()}).
-          Because the same users and movies can appear in both partitions, this measures interpolation accuracy—not future temporal forecasting or cold-start generalization.
           Run ID: <code>${esc(data.run_id)}</code> · Dataset SHA-256: <code>${esc(String(data.dataset_fingerprint).slice(0, 16))}…</code>
         </span>
       </div>
@@ -548,7 +574,7 @@ async function loadEvaluation() {
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>Model</th><th>MAE ↓</th><th>RMSE ↓</th><th>R² ↑</th><th>Personalizes Ranking?</th><th>Test Samples</th></tr>
+              <tr><th>Model</th><th>MAE ↓</th><th>RMSE ↓</th><th>R² ↑</th><th>Test Samples</th></tr>
             </thead>
             <tbody>${primaryRows}</tbody>
           </table>
@@ -558,7 +584,7 @@ async function loadEvaluation() {
       <div class="card">
         <h3>Secondary Benchmarks (Temporal &amp; Cold-User Splits)</h3>
         <p class="muted" style="font-size:13px;margin:0 0 10px;">
-          Reported separately to quantify temporal drift and cold-user generalization. Notice how Random Forest drops sharply on unseen cold-start users because it depends on historical user rating counts/means.
+          Reported separately to quantify temporal drift and cold-start generalization.
         </p>
         <div class="table-wrap">
           <table>
@@ -571,7 +597,7 @@ async function loadEvaluation() {
       </div>
 
       <div class="card">
-        <h3>Diagnostic &amp; Exploratory Charts (Generated from Run)</h3>
+        <h3>Diagnostic &amp; Exploratory Charts</h3>
         <div class="charts-gallery">${chartsHtml}</div>
       </div>
     `;
@@ -581,9 +607,51 @@ async function loadEvaluation() {
   }
 }
 
+async function renderAutocomplete(query, targetEl, onPick) {
+  if (!query || query.trim().length < 2) {
+    targetEl.classList.add("is-hidden");
+    targetEl.innerHTML = "";
+    return;
+  }
+  try {
+    const industry = targetEl === el.liveAutocomplete ? el.searchIndustry.value : "All";
+    const data = await apiGet(
+      `/api/v1/movies/search?q=${encodeURIComponent(query.trim())}&industry=${encodeURIComponent(industry)}&limit=8`
+    );
+    const items = data.items || [];
+    if (items.length === 0) {
+      targetEl.innerHTML = `<div class="ac-item" style="cursor:default;"><span class="muted">No matching movie found.</span></div>`;
+      targetEl.classList.remove("is-hidden");
+      return;
+    }
+    targetEl.innerHTML = items
+      .map(
+        (m) => `
+        <button type="button" class="ac-item" data-ac-id="${m.movie_id}">
+          <div>
+            <strong>${esc(m.title)}</strong>
+            <div class="muted" style="font-size:11px;">${esc((m.genres || []).slice(0, 3).join(" · "))}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+            <span class="badge ${m.industry === "Bollywood" ? "badge-bollywood" : "badge-neutral"}">${esc(m.industry)}</span>
+            <span style="font-size:12px;color:var(--accent);font-weight:600;">★ ${Number(m.community_mean || 0).toFixed(2)}</span>
+          </div>
+        </button>
+      `
+      )
+      .join("");
+    targetEl.classList.remove("is-hidden");
+    targetEl.querySelectorAll("[data-ac-id]").forEach((btn) => {
+      btn.addEventListener("click", () => onPick(Number(btn.dataset.acId)));
+    });
+  } catch (err) {
+    console.warn("Autocomplete failed:", err);
+  }
+}
+
 async function bootstrap() {
   try {
-    const postersPromise = apiGet(`/api/v1/posters?user_id=${state.userId}`);
+    const postersPromise = apiGet("/api/v1/posters");
     const heroPromise = postersPromise.then((postersRes) => {
       state.sheetW = postersRes.sheet_width || 2336;
       state.sheetH = postersRes.sheet_height || 1744;
@@ -591,7 +659,6 @@ async function bootstrap() {
         state.posterManifestByMovieId.set(Number(it.movie.movie_id), it);
       });
       return initHeroScene({
-        getActiveUserId: () => state.userId,
         initialPosters: postersRes,
         onSelectMovie: async (movieId) => {
           showWorkspace("predictor");
@@ -600,36 +667,22 @@ async function bootstrap() {
       });
     });
 
-    const [usersRes, insightsPreview, heroController] = await Promise.all([
-      apiGet("/api/v1/users"),
+    const [insightsPreview, heroController] = await Promise.all([
       apiGet("/api/v1/insights"),
       heroPromise,
-      loadUserProfile(state.userId),
     ]);
 
     state.heroController = heroController;
-    state.userIds = usersRes.user_ids || [1];
-    state.featuredUsers = usersRes.featured_user_ids || [1];
+    const r = insightsPreview.validation_report;
+    if (el.studioDatasetBadge && r) {
+      el.studioDatasetBadge.textContent = `${r.movies_count.toLocaleString()} Movies · ${r.bollywood_movies_count} Bollywood`;
+    }
 
-    // Populate user selectors
-    const optionsHtml = state.userIds.map((id) => `<option value="${id}">User #${id}</option>`).join("");
-    el.userSelect.innerHTML = optionsHtml;
-    el.modalUserSelect.innerHTML = optionsHtml;
-    el.userSelect.value = String(state.userId);
-    el.modalUserSelect.value = String(state.userId);
-
-    el.modalFeaturedUsers.innerHTML =
-      `<span class="muted">Active reviewers:</span>` +
-      state.featuredUsers
-        .map((id) => `<button type="button" class="chip" data-modal-pick-user="${id}">User #${id}</button>`)
-        .join("");
-
-    // Populate For You genres eagerly
     (insightsPreview.genre_names || []).forEach((g) => {
       const opt = document.createElement("option");
       opt.value = g;
       opt.textContent = g;
-      el.foryouGenre.appendChild(opt);
+      el.discoverGenre.appendChild(opt);
     });
 
     await runPrediction(state.selectedMovieId);
@@ -639,16 +692,26 @@ async function bootstrap() {
   }
 }
 
-// Event bindings
+// Navigation bindings
 document.querySelectorAll("[data-open-tab]").forEach((btn) => {
   btn.addEventListener("click", () => showWorkspace(btn.dataset.openTab));
 });
 
+document.querySelectorAll("[data-open-industry]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    el.discoverIndustry.value = btn.dataset.openIndustry;
+    el.discoverGenre.value = "All";
+    el.discoverEra.value = "All";
+    el.discoverMinRatings.value = "10";
+    showWorkspace("discover");
+  });
+});
+
 document.querySelectorAll("[data-genre]").forEach((btn) => {
   btn.addEventListener("click", () => {
-    const genre = btn.dataset.genre;
-    el.foryouGenre.value = genre;
-    showWorkspace("for-you");
+    el.discoverIndustry.value = "All";
+    el.discoverGenre.value = btn.dataset.genre;
+    showWorkspace("discover");
   });
 });
 
@@ -658,18 +721,35 @@ document.querySelectorAll(".ws-tab").forEach((btn) => {
 
 el.backToHeroBtn.addEventListener("click", showHero);
 
-el.userSelect.addEventListener("change", (e) => setActiveUser(e.target.value));
+// Search & Prediction events
 el.modelSelect.addEventListener("change", () => runPrediction(state.selectedMovieId));
 
 el.searchForm.addEventListener("submit", (e) => {
   e.preventDefault();
-  const q = el.searchInput.value.trim();
-  handleSearch(q);
+  handleSearch(el.searchInput.value.trim());
+});
+
+el.searchInput.addEventListener("input", () => {
+  clearTimeout(state.autocompleteTimer);
+  state.autocompleteTimer = setTimeout(() => {
+    renderAutocomplete(el.searchInput.value, el.liveAutocomplete, async (movieId) => {
+      el.liveAutocomplete.classList.add("is-hidden");
+      el.searchMatches.classList.add("is-hidden");
+      await runPrediction(movieId);
+    });
+  }, 200);
+});
+
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".search-input-wrap")) {
+    el.liveAutocomplete.classList.add("is-hidden");
+  }
 });
 
 document.querySelectorAll("[data-quick-id]").forEach((btn) => {
   btn.addEventListener("click", () => {
     el.searchMatches.classList.add("is-hidden");
+    el.liveAutocomplete.classList.add("is-hidden");
     runPrediction(Number(btn.dataset.quickId));
   });
 });
@@ -682,34 +762,60 @@ el.searchMatches.addEventListener("click", (e) => {
   runPrediction(Number(btn.dataset.pickMovie));
 });
 
-el.foryouGrid.addEventListener("click", (e) => {
+el.predictionResult.addEventListener("click", (e) => {
+  const simBtn = e.target.closest("[data-jump-movie]");
+  if (!simBtn) return;
+  runPrediction(Number(simBtn.dataset.jumpMovie));
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+el.discoverGrid.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-inspect-movie]");
   if (!btn) return;
   switchTab("predictor");
   runPrediction(Number(btn.dataset.inspectMovie));
 });
 
-[el.foryouGenre, el.foryouMinRatings, el.foryouLimit].forEach((sel) => {
-  sel.addEventListener("change", loadRecommendations);
+[el.discoverIndustry, el.discoverGenre, el.discoverEra, el.discoverMinRatings, el.discoverSort].forEach((sel) => {
+  sel.addEventListener("change", loadDiscover);
 });
 
-el.heroUserBtn.addEventListener("click", () => {
-  if (typeof el.profileModal.showModal === "function") {
-    el.profileModal.showModal();
+// Spotlight search on Hero
+function openSpotlight() {
+  if (typeof el.spotlightModal.showModal === "function") {
+    el.spotlightModal.showModal();
+    el.spotlightInput.value = "";
+    renderAutocomplete("3 Idiots", el.spotlightResults, async (movieId) => {
+      el.spotlightModal.close();
+      showWorkspace("predictor");
+      await runPrediction(movieId);
+    });
+    setTimeout(() => el.spotlightInput.focus(), 40);
   } else {
     showWorkspace("predictor");
   }
+}
+
+el.heroSearchBtn.addEventListener("click", openSpotlight);
+el.spotlightCloseBtn.addEventListener("click", () => el.spotlightModal.close());
+el.spotlightInput.addEventListener("input", () => {
+  clearTimeout(state.spotlightTimer);
+  state.spotlightTimer = setTimeout(() => {
+    renderAutocomplete(el.spotlightInput.value || "3 Idiots", el.spotlightResults, async (movieId) => {
+      el.spotlightModal.close();
+      showWorkspace("predictor");
+      await runPrediction(movieId);
+    });
+  }, 180);
 });
 
-el.modalCloseBtn.addEventListener("click", () => el.profileModal.close());
-el.modalApplyBtn.addEventListener("click", async () => {
-  await setActiveUser(el.modalUserSelect.value);
-  el.profileModal.close();
-});
-el.modalFeaturedUsers.addEventListener("click", (e) => {
-  const chip = e.target.closest("[data-modal-pick-user]");
-  if (!chip) return;
-  el.modalUserSelect.value = chip.dataset.modalPickUser;
+window.addEventListener("keydown", (e) => {
+  if (document.body.classList.contains("mode-hero") && !el.spotlightModal.open) {
+    if (e.key === "/" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) {
+      e.preventDefault();
+      openSpotlight();
+    }
+  }
 });
 
 bootstrap();

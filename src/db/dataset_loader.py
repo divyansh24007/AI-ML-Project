@@ -11,6 +11,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.core.config import (
+    BOLLYWOOD_DIR,
     DATA_DIR,
     DATASET_DIR,
     DATASET_URL,
@@ -23,10 +24,12 @@ from src.core.logging import get_logger
 
 logger = get_logger(__name__)
 
+BOLLYWOOD_MOVIELENS_IDS = {668, 670, 5135, 6776, 57183, 73881, 120138, 171751}
+
 
 @dataclass(frozen=True)
 class DatasetValidationReport:
-    """Explicit record of loaded files, exclusions, and source fingerprint."""
+    """Explicit record of loaded files, exclusions, Bollywood supplement, and fingerprint."""
 
     dataset_dir: str
     fingerprint: str
@@ -36,6 +39,8 @@ class DatasetValidationReport:
     duplicate_movies_removed: int
     missing_year_count: int
     movies_count: int
+    bollywood_movies_count: int
+    bollywood_ratings_count: int
     users_count: int
     tags_rows: int
     tags_available: bool
@@ -43,7 +48,7 @@ class DatasetValidationReport:
 
 @dataclass(frozen=True)
 class DatasetBundle:
-    """Validated in-memory MovieLens tables and derived genre indicators."""
+    """Validated in-memory MovieLens + Bollywood tables and derived genre indicators."""
 
     ratings: pd.DataFrame
     movies: pd.DataFrame
@@ -65,7 +70,7 @@ def ensure_dataset(refresh: bool = False) -> Path:
     try:
         request = urllib.request.Request(
             DATASET_URL,
-            headers={"User-Agent": "CineRateAcademicMLProject/2.0"},
+            headers={"User-Agent": "CineRateAcademicMLProject/3.0"},
         )
         with urllib.request.urlopen(request, timeout=40) as response, archive.open("wb") as out:
             out.write(response.read())
@@ -95,8 +100,8 @@ def ensure_dataset(refresh: bool = False) -> Path:
     return DATASET_DIR
 
 
-def compute_dataset_fingerprint(folder: Path) -> str:
-    """Compute a deterministic SHA-256 fingerprint across dataset CSV files."""
+def compute_dataset_fingerprint(folder: Path, bollywood_dir: Path | None = None) -> str:
+    """Compute a deterministic SHA-256 fingerprint across MovieLens and optional Bollywood CSVs."""
     digest = hashlib.sha256()
     for name in ("ratings.csv", "movies.csv", "links.csv", "tags.csv"):
         path = folder / name
@@ -105,6 +110,14 @@ def compute_dataset_fingerprint(folder: Path) -> str:
             with path.open("rb") as fh:
                 for chunk in iter(lambda: fh.read(65536), b""):
                     digest.update(chunk)
+    if bollywood_dir and bollywood_dir.exists():
+        for name in ("bollywood_movies.csv", "bollywood_links.csv", "bollywood_ratings.csv", "bollywood_tags.csv"):
+            path = bollywood_dir / name
+            if path.exists():
+                digest.update(f"bollywood/{name}".encode("utf-8"))
+                with path.open("rb") as fh:
+                    for chunk in iter(lambda: fh.read(65536), b""):
+                        digest.update(chunk)
     return digest.hexdigest()
 
 
@@ -119,7 +132,7 @@ def _validate_columns(df: pd.DataFrame, required: set[str], filename: str) -> No
         raise DatasetSetupError(f"{filename} must contain columns: {sorted(required)}")
 
 
-def _load_dataset_uncached(folder: Path, fingerprint: str) -> DatasetBundle:
+def _load_dataset_uncached(folder: Path, bollywood_folder: Path | None, fingerprint: str) -> DatasetBundle:
     if not all((folder / name).exists() for name in REQUIRED_DATASET_FILES):
         raise DatasetSetupError(f"Dataset files not found in {folder}")
 
@@ -130,6 +143,27 @@ def _load_dataset_uncached(folder: Path, fingerprint: str) -> DatasetBundle:
     _validate_columns(ratings_raw, {"userId", "movieId", "rating"}, "ratings.csv")
     _validate_columns(movies_raw, {"movieId", "title", "genres"}, "movies.csv")
     _validate_columns(links_raw, {"movieId"}, "links.csv")
+
+    bollywood_ids = set(BOLLYWOOD_MOVIELENS_IDS)
+    bollywood_ratings_count = 0
+
+    if bollywood_folder and bollywood_folder.exists():
+        bm_path = bollywood_folder / "bollywood_movies.csv"
+        bl_path = bollywood_folder / "bollywood_links.csv"
+        br_path = bollywood_folder / "bollywood_ratings.csv"
+        if bm_path.exists():
+            bm_df = pd.read_csv(bm_path)
+            _validate_columns(bm_df, {"movieId", "title", "genres"}, "bollywood_movies.csv")
+            bollywood_ids.update(int(x) for x in bm_df["movieId"].dropna())
+            movies_raw = pd.concat([movies_raw, bm_df], ignore_index=True)
+        if bl_path.exists():
+            bl_df = pd.read_csv(bl_path)
+            links_raw = pd.concat([links_raw, bl_df], ignore_index=True)
+        if br_path.exists():
+            br_df = pd.read_csv(br_path)
+            _validate_columns(br_df, {"userId", "movieId", "rating"}, "bollywood_ratings.csv")
+            bollywood_ratings_count = int(len(br_df))
+            ratings_raw = pd.concat([ratings_raw, br_df], ignore_index=True)
 
     raw_count = int(len(ratings_raw))
     ratings = ratings_raw.dropna(subset=["userId", "movieId", "rating"]).copy()
@@ -145,7 +179,6 @@ def _load_dataset_uncached(folder: Path, fingerprint: str) -> DatasetBundle:
     else:
         ratings["timestamp"] = 0
 
-    # Keep only positive integer IDs and drop duplicate (userId, movieId) keeping latest timestamp.
     ratings = ratings[(ratings["userId"] > 0) & (ratings["movieId"] > 0)].copy()
     ratings = ratings.sort_values("timestamp").drop_duplicates(["userId", "movieId"], keep="last").reset_index(drop=True)
     valid_count = int(len(ratings))
@@ -156,17 +189,18 @@ def _load_dataset_uncached(folder: Path, fingerprint: str) -> DatasetBundle:
     movies["movieId"] = pd.to_numeric(movies["movieId"], errors="coerce")
     movies = movies.dropna(subset=["movieId"]).copy()
     movies["movieId"] = movies["movieId"].astype(int)
-    movies = movies.drop_duplicates("movieId").copy()
+    movies = movies.drop_duplicates("movieId", keep="last").copy()
     dup_movies_removed = movies_before_dedup - int(len(movies))
 
     movies["title"] = movies["title"].astype(str)
     movies["genres"] = movies["genres"].fillna("(no genres listed)").astype(str)
+    movies["industry"] = movies["movieId"].apply(lambda mid: "Bollywood" if int(mid) in bollywood_ids else "Global")
     raw_years = movies["title"].apply(extract_year).replace(0, pd.NA)
     missing_year_count = int(raw_years.isna().sum())
     median_year = int(raw_years.dropna().median()) if raw_years.notna().any() else 2000
     movies["year"] = raw_years.fillna(median_year).astype(int)
 
-    links = links_raw.dropna(subset=["movieId"]).drop_duplicates("movieId").copy()
+    links = links_raw.dropna(subset=["movieId"]).drop_duplicates("movieId", keep="last").copy()
     links["movieId"] = pd.to_numeric(links["movieId"], errors="coerce")
     links = links.dropna(subset=["movieId"]).copy()
     links["movieId"] = links["movieId"].astype(int)
@@ -175,10 +209,15 @@ def _load_dataset_uncached(folder: Path, fingerprint: str) -> DatasetBundle:
     if "tmdbId" not in links.columns:
         links["tmdbId"] = pd.NA
 
+    tags_frames = []
     tags_path = folder / "tags.csv"
-    tags_available = tags_path.exists()
-    if tags_available:
-        tags = pd.read_csv(tags_path)
+    if tags_path.exists():
+        tags_frames.append(pd.read_csv(tags_path))
+    if bollywood_folder and (bollywood_folder / "bollywood_tags.csv").exists():
+        tags_frames.append(pd.read_csv(bollywood_folder / "bollywood_tags.csv"))
+
+    if tags_frames:
+        tags = pd.concat(tags_frames, ignore_index=True)
         if {"userId", "movieId", "tag"}.issubset(tags.columns):
             tags = tags.dropna(subset=["movieId", "tag"]).copy()
             tags["movieId"] = pd.to_numeric(tags["movieId"], errors="coerce")
@@ -186,11 +225,13 @@ def _load_dataset_uncached(folder: Path, fingerprint: str) -> DatasetBundle:
             tags["movieId"] = tags["movieId"].astype(int)
             tags["tag_clean"] = tags["tag"].astype(str).str.strip()
             tags = tags[tags["tag_clean"] != ""].copy()
+            tags_available = True
         else:
             tags = pd.DataFrame(columns=["userId", "movieId", "tag", "timestamp", "tag_clean"])
             tags_available = False
     else:
         tags = pd.DataFrame(columns=["userId", "movieId", "tag", "timestamp", "tag_clean"])
+        tags_available = False
 
     genre_names = sorted({
         genre
@@ -226,11 +267,12 @@ def _load_dataset_uncached(folder: Path, fingerprint: str) -> DatasetBundle:
     else:
         movies["tags"] = ""
 
-    merged_cols = ["movieId", "title", "genres", "year"] + genre_cols
+    merged_cols = ["movieId", "title", "genres", "year", "industry"] + genre_cols
     merged = ratings.merge(movies[merged_cols], on="movieId", how="inner")
     merged = merged.merge(links[["movieId", "imdbId"]], on="movieId", how="left")
     merged["year"] = merged["year"].astype(int)
 
+    bollywood_movies_count = int((movies["industry"] == "Bollywood").sum())
     report = DatasetValidationReport(
         dataset_dir=str(folder),
         fingerprint=fingerprint,
@@ -240,16 +282,18 @@ def _load_dataset_uncached(folder: Path, fingerprint: str) -> DatasetBundle:
         duplicate_movies_removed=dup_movies_removed,
         missing_year_count=missing_year_count,
         movies_count=int(movies["movieId"].nunique()),
+        bollywood_movies_count=bollywood_movies_count,
+        bollywood_ratings_count=bollywood_ratings_count,
         users_count=int(ratings["userId"].nunique()),
         tags_rows=int(len(tags)),
         tags_available=tags_available,
     )
     logger.info(
-        "Loaded dataset: ratings=%d (excluded=%d), movies=%d, users=%d, tags=%d, fp=%s",
+        "Loaded dataset: ratings=%d (excluded=%d), movies=%d (bollywood=%d), tags=%d, fp=%s",
         valid_count,
         excluded_count,
         report.movies_count,
-        report.users_count,
+        bollywood_movies_count,
         report.tags_rows,
         fingerprint[:12],
     )
@@ -266,14 +310,26 @@ def _load_dataset_uncached(folder: Path, fingerprint: str) -> DatasetBundle:
 
 
 @lru_cache(maxsize=4)
-def _cached_load(folder_str: str, fingerprint: str) -> DatasetBundle:
-    return _load_dataset_uncached(Path(folder_str), fingerprint)
+def _cached_load(folder_str: str, bollywood_str: str, fingerprint: str) -> DatasetBundle:
+    b_dir = Path(bollywood_str) if bollywood_str else None
+    return _load_dataset_uncached(Path(folder_str), b_dir, fingerprint)
 
 
-def load_dataset(download: bool = True, dataset_dir: Path | None = None) -> DatasetBundle:
-    """Load, validate, and cache MovieLens tables keyed by directory + file fingerprint."""
+def load_dataset(
+    download: bool = True,
+    dataset_dir: Path | None = None,
+    include_bollywood: bool | None = None,
+) -> DatasetBundle:
+    """Load, validate, and cache MovieLens + Bollywood tables keyed by directory + fingerprint."""
     folder = dataset_dir if dataset_dir is not None else (ensure_dataset() if download else DATASET_DIR)
     if not all((folder / name).exists() for name in REQUIRED_DATASET_FILES):
         raise DatasetSetupError(f"Dataset files not found in {folder}")
-    fingerprint = compute_dataset_fingerprint(folder)
-    return _cached_load(str(folder.resolve()), fingerprint)
+
+    if include_bollywood is None:
+        use_bolly = dataset_dir is None and BOLLYWOOD_DIR.exists()
+    else:
+        use_bolly = include_bollywood and BOLLYWOOD_DIR.exists()
+
+    b_dir = BOLLYWOOD_DIR.resolve() if use_bolly else None
+    fingerprint = compute_dataset_fingerprint(folder, b_dir)
+    return _cached_load(str(folder.resolve()), str(b_dir) if b_dir else "", fingerprint)

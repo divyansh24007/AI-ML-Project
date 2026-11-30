@@ -64,7 +64,9 @@ def health() -> dict[str, Any]:
         "ratings_rows": ds.report.ratings_valid_rows,
         "movies_count": ds.report.movies_count,
         "bollywood_movies_count": ds.report.bollywood_movies_count,
-        "bollywood_ratings_count": ds.report.bollywood_ratings_count,
+        "hollywood_movies_count": ds.report.hollywood_movies_count,
+        "south_movies_count": ds.report.south_movies_count,
+        "extension_ratings_count": ds.report.extension_ratings_count,
         "tags_rows": ds.report.tags_rows,
         "schema_version": bundle["schema_version"],
         "best_model_name": bundle["best_model_name"],
@@ -237,6 +239,25 @@ def discover(
     }
 
 
+def _industry_highlights(movies_df, industry: str, limit: int = 10) -> list[dict[str, Any]]:
+    subset = (
+        movies_df[movies_df["industry"] == industry]
+        .sort_values(["movie_count", "movie_mean"], ascending=[False, False])
+        .head(limit)
+    )
+    return [
+        {
+            "movie_id": int(r["movieId"]),
+            "title": str(r["title"]),
+            "year": int(r["year"]),
+            "genres": str(r["genres"]),
+            "mean": round(float(r["movie_mean"]), 2),
+            "count": int(r["movie_count"]),
+        }
+        for _, r in subset.iterrows()
+    ]
+
+
 @router.get("/insights")
 def insights() -> dict[str, Any]:
     ds, _ = _get_dataset_and_bundle()
@@ -276,18 +297,9 @@ def insights() -> dict[str, Any]:
         for _, r in top_movies_df.iterrows()
     ]
 
-    bolly_df = movies[movies["industry"] == "Bollywood"].sort_values(["movie_count", "movie_mean"], ascending=[False, False]).head(12)
-    bollywood_highlights = [
-        {
-            "movie_id": int(r["movieId"]),
-            "title": str(r["title"]),
-            "year": int(r["year"]),
-            "genres": str(r["genres"]),
-            "mean": round(float(r["movie_mean"]), 2),
-            "count": int(r["movie_count"]),
-        }
-        for _, r in bolly_df.iterrows()
-    ]
+    bollywood_highlights = _industry_highlights(movies, "Bollywood", limit=10)
+    hollywood_highlights = _industry_highlights(movies, "Hollywood", limit=10)
+    south_highlights = _industry_highlights(movies, "South Indian", limit=10)
 
     top_tags = []
     if not tags.empty:
@@ -321,7 +333,9 @@ def insights() -> dict[str, Any]:
             "missing_year_count": ds.report.missing_year_count,
             "movies_count": ds.report.movies_count,
             "bollywood_movies_count": ds.report.bollywood_movies_count,
-            "bollywood_ratings_count": ds.report.bollywood_ratings_count,
+            "hollywood_movies_count": ds.report.hollywood_movies_count,
+            "south_movies_count": ds.report.south_movies_count,
+            "extension_ratings_count": ds.report.extension_ratings_count,
             "genres_count": len(ds.genre_names),
             "tags_rows": ds.report.tags_rows,
             "fingerprint": ds.report.fingerprint,
@@ -330,6 +344,8 @@ def insights() -> dict[str, Any]:
         "rating_distribution": rating_distribution,
         "genre_summary": genre_summary,
         "most_rated": most_rated,
+        "hollywood_highlights": hollywood_highlights,
+        "south_highlights": south_highlights,
         "bollywood_highlights": bollywood_highlights,
         "top_tags": top_tags,
         "sample_rows": sample_rows,

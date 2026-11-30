@@ -11,10 +11,10 @@ from pathlib import Path
 import pandas as pd
 
 from src.core.config import (
-    BOLLYWOOD_DIR,
     DATA_DIR,
     DATASET_DIR,
     DATASET_URL,
+    EXTENSIONS_DIR,
     RATING_MAX,
     RATING_MIN,
     REQUIRED_DATASET_FILES,
@@ -29,7 +29,7 @@ BOLLYWOOD_MOVIELENS_IDS = {668, 670, 5135, 6776, 57183, 73881, 120138, 171751}
 
 @dataclass(frozen=True)
 class DatasetValidationReport:
-    """Explicit record of loaded files, exclusions, Bollywood supplement, and fingerprint."""
+    """Explicit record of loaded files, exclusions, regional extensions, and fingerprint."""
 
     dataset_dir: str
     fingerprint: str
@@ -40,7 +40,9 @@ class DatasetValidationReport:
     missing_year_count: int
     movies_count: int
     bollywood_movies_count: int
-    bollywood_ratings_count: int
+    hollywood_movies_count: int
+    south_movies_count: int
+    extension_ratings_count: int
     users_count: int
     tags_rows: int
     tags_available: bool
@@ -48,7 +50,7 @@ class DatasetValidationReport:
 
 @dataclass(frozen=True)
 class DatasetBundle:
-    """Validated in-memory MovieLens + Bollywood tables and derived genre indicators."""
+    """Validated in-memory MovieLens + regional extension tables and genre indicators."""
 
     ratings: pd.DataFrame
     movies: pd.DataFrame
@@ -100,21 +102,16 @@ def ensure_dataset(refresh: bool = False) -> Path:
     return DATASET_DIR
 
 
-def compute_dataset_fingerprint(folder: Path, bollywood_dir: Path | None = None) -> str:
-    """Compute a deterministic SHA-256 fingerprint across MovieLens and optional Bollywood CSVs."""
+def compute_dataset_fingerprint(folder: Path, extensions_dir: Path | None = None) -> str:
+    """Compute a deterministic SHA-256 fingerprint across MovieLens and extension CSVs."""
     digest = hashlib.sha256()
-    for name in ("ratings.csv", "movies.csv", "links.csv", "tags.csv"):
-        path = folder / name
-        if path.exists():
-            digest.update(name.encode("utf-8"))
-            with path.open("rb") as fh:
-                for chunk in iter(lambda: fh.read(65536), b""):
-                    digest.update(chunk)
-    if bollywood_dir and bollywood_dir.exists():
-        for name in ("bollywood_movies.csv", "bollywood_links.csv", "bollywood_ratings.csv", "bollywood_tags.csv"):
-            path = bollywood_dir / name
+    for base, prefix in [(folder, ""), (extensions_dir, "extensions/")]:
+        if base is None or not base.exists():
+            continue
+        for name in ("ratings.csv", "movies.csv", "links.csv", "tags.csv"):
+            path = base / name
             if path.exists():
-                digest.update(f"bollywood/{name}".encode("utf-8"))
+                digest.update(f"{prefix}{name}".encode("utf-8"))
                 with path.open("rb") as fh:
                     for chunk in iter(lambda: fh.read(65536), b""):
                         digest.update(chunk)
@@ -132,7 +129,7 @@ def _validate_columns(df: pd.DataFrame, required: set[str], filename: str) -> No
         raise DatasetSetupError(f"{filename} must contain columns: {sorted(required)}")
 
 
-def _load_dataset_uncached(folder: Path, bollywood_folder: Path | None, fingerprint: str) -> DatasetBundle:
+def _load_dataset_uncached(folder: Path, ext_folder: Path | None, fingerprint: str) -> DatasetBundle:
     if not all((folder / name).exists() for name in REQUIRED_DATASET_FILES):
         raise DatasetSetupError(f"Dataset files not found in {folder}")
 
@@ -144,26 +141,29 @@ def _load_dataset_uncached(folder: Path, bollywood_folder: Path | None, fingerpr
     _validate_columns(movies_raw, {"movieId", "title", "genres"}, "movies.csv")
     _validate_columns(links_raw, {"movieId"}, "links.csv")
 
-    bollywood_ids = set(BOLLYWOOD_MOVIELENS_IDS)
-    bollywood_ratings_count = 0
+    movies_raw["industry"] = movies_raw["movieId"].apply(
+        lambda mid: "Bollywood" if pd.notna(mid) and int(mid) in BOLLYWOOD_MOVIELENS_IDS else "Global"
+    )
 
-    if bollywood_folder and bollywood_folder.exists():
-        bm_path = bollywood_folder / "bollywood_movies.csv"
-        bl_path = bollywood_folder / "bollywood_links.csv"
-        br_path = bollywood_folder / "bollywood_ratings.csv"
-        if bm_path.exists():
-            bm_df = pd.read_csv(bm_path)
-            _validate_columns(bm_df, {"movieId", "title", "genres"}, "bollywood_movies.csv")
-            bollywood_ids.update(int(x) for x in bm_df["movieId"].dropna())
-            movies_raw = pd.concat([movies_raw, bm_df], ignore_index=True)
-        if bl_path.exists():
-            bl_df = pd.read_csv(bl_path)
-            links_raw = pd.concat([links_raw, bl_df], ignore_index=True)
-        if br_path.exists():
-            br_df = pd.read_csv(br_path)
-            _validate_columns(br_df, {"userId", "movieId", "rating"}, "bollywood_ratings.csv")
-            bollywood_ratings_count = int(len(br_df))
-            ratings_raw = pd.concat([ratings_raw, br_df], ignore_index=True)
+    extension_ratings_count = 0
+    if ext_folder and ext_folder.exists():
+        ext_movies = ext_folder / "movies.csv"
+        ext_links = ext_folder / "links.csv"
+        ext_ratings = ext_folder / "ratings.csv"
+        if ext_movies.exists():
+            em_df = pd.read_csv(ext_movies)
+            _validate_columns(em_df, {"movieId", "title", "genres"}, "extensions/movies.csv")
+            if "industry" not in em_df.columns:
+                em_df["industry"] = "Global"
+            movies_raw = pd.concat([movies_raw, em_df], ignore_index=True)
+        if ext_links.exists():
+            el_df = pd.read_csv(ext_links)
+            links_raw = pd.concat([links_raw, el_df], ignore_index=True)
+        if ext_ratings.exists():
+            er_df = pd.read_csv(ext_ratings)
+            _validate_columns(er_df, {"userId", "movieId", "rating"}, "extensions/ratings.csv")
+            extension_ratings_count = int(len(er_df))
+            ratings_raw = pd.concat([ratings_raw, er_df], ignore_index=True)
 
     raw_count = int(len(ratings_raw))
     ratings = ratings_raw.dropna(subset=["userId", "movieId", "rating"]).copy()
@@ -194,7 +194,7 @@ def _load_dataset_uncached(folder: Path, bollywood_folder: Path | None, fingerpr
 
     movies["title"] = movies["title"].astype(str)
     movies["genres"] = movies["genres"].fillna("(no genres listed)").astype(str)
-    movies["industry"] = movies["movieId"].apply(lambda mid: "Bollywood" if int(mid) in bollywood_ids else "Global")
+    movies["industry"] = movies["industry"].fillna("Global").astype(str)
     raw_years = movies["title"].apply(extract_year).replace(0, pd.NA)
     missing_year_count = int(raw_years.isna().sum())
     median_year = int(raw_years.dropna().median()) if raw_years.notna().any() else 2000
@@ -204,17 +204,14 @@ def _load_dataset_uncached(folder: Path, bollywood_folder: Path | None, fingerpr
     links["movieId"] = pd.to_numeric(links["movieId"], errors="coerce")
     links = links.dropna(subset=["movieId"]).copy()
     links["movieId"] = links["movieId"].astype(int)
-    if "imdbId" not in links.columns:
-        links["imdbId"] = pd.NA
-    if "tmdbId" not in links.columns:
-        links["tmdbId"] = pd.NA
+    for col in ("imdbId", "tmdbId"):
+        if col not in links.columns:
+            links[col] = pd.NA
 
     tags_frames = []
-    tags_path = folder / "tags.csv"
-    if tags_path.exists():
-        tags_frames.append(pd.read_csv(tags_path))
-    if bollywood_folder and (bollywood_folder / "bollywood_tags.csv").exists():
-        tags_frames.append(pd.read_csv(bollywood_folder / "bollywood_tags.csv"))
+    for base in (folder, ext_folder):
+        if base and (base / "tags.csv").exists():
+            tags_frames.append(pd.read_csv(base / "tags.csv"))
 
     if tags_frames:
         tags = pd.concat(tags_frames, ignore_index=True)
@@ -272,7 +269,9 @@ def _load_dataset_uncached(folder: Path, bollywood_folder: Path | None, fingerpr
     merged = merged.merge(links[["movieId", "imdbId"]], on="movieId", how="left")
     merged["year"] = merged["year"].astype(int)
 
-    bollywood_movies_count = int((movies["industry"] == "Bollywood").sum())
+    bollywood_count = int((movies["industry"] == "Bollywood").sum())
+    hollywood_count = int((movies["industry"] == "Hollywood").sum())
+    south_count = int((movies["industry"] == "South Indian").sum())
     report = DatasetValidationReport(
         dataset_dir=str(folder),
         fingerprint=fingerprint,
@@ -282,18 +281,22 @@ def _load_dataset_uncached(folder: Path, bollywood_folder: Path | None, fingerpr
         duplicate_movies_removed=dup_movies_removed,
         missing_year_count=missing_year_count,
         movies_count=int(movies["movieId"].nunique()),
-        bollywood_movies_count=bollywood_movies_count,
-        bollywood_ratings_count=bollywood_ratings_count,
+        bollywood_movies_count=bollywood_count,
+        hollywood_movies_count=hollywood_count,
+        south_movies_count=south_count,
+        extension_ratings_count=extension_ratings_count,
         users_count=int(ratings["userId"].nunique()),
         tags_rows=int(len(tags)),
         tags_available=tags_available,
     )
     logger.info(
-        "Loaded dataset: ratings=%d (excluded=%d), movies=%d (bollywood=%d), tags=%d, fp=%s",
+        "Loaded dataset: ratings=%d (excluded=%d), movies=%d (hollywood_new=%d, south=%d, bollywood=%d), tags=%d, fp=%s",
         valid_count,
         excluded_count,
         report.movies_count,
-        bollywood_movies_count,
+        hollywood_count,
+        south_count,
+        bollywood_count,
         report.tags_rows,
         fingerprint[:12],
     )
@@ -310,26 +313,22 @@ def _load_dataset_uncached(folder: Path, bollywood_folder: Path | None, fingerpr
 
 
 @lru_cache(maxsize=4)
-def _cached_load(folder_str: str, bollywood_str: str, fingerprint: str) -> DatasetBundle:
-    b_dir = Path(bollywood_str) if bollywood_str else None
-    return _load_dataset_uncached(Path(folder_str), b_dir, fingerprint)
+def _cached_load(folder_str: str, ext_str: str, fingerprint: str) -> DatasetBundle:
+    ext_dir = Path(ext_str) if ext_str else None
+    return _load_dataset_uncached(Path(folder_str), ext_dir, fingerprint)
 
 
 def load_dataset(
     download: bool = True,
     dataset_dir: Path | None = None,
-    include_bollywood: bool | None = None,
+    include_extensions: bool | None = None,
 ) -> DatasetBundle:
-    """Load, validate, and cache MovieLens + Bollywood tables keyed by directory + fingerprint."""
+    """Load, validate, and cache MovieLens + regional extension tables."""
     folder = dataset_dir if dataset_dir is not None else (ensure_dataset() if download else DATASET_DIR)
     if not all((folder / name).exists() for name in REQUIRED_DATASET_FILES):
         raise DatasetSetupError(f"Dataset files not found in {folder}")
 
-    if include_bollywood is None:
-        use_bolly = dataset_dir is None and BOLLYWOOD_DIR.exists()
-    else:
-        use_bolly = include_bollywood and BOLLYWOOD_DIR.exists()
-
-    b_dir = BOLLYWOOD_DIR.resolve() if use_bolly else None
-    fingerprint = compute_dataset_fingerprint(folder, b_dir)
-    return _cached_load(str(folder.resolve()), str(b_dir) if b_dir else "", fingerprint)
+    use_ext = (dataset_dir is None) if include_extensions is None else bool(include_extensions)
+    ext_dir = EXTENSIONS_DIR.resolve() if (use_ext and EXTENSIONS_DIR.exists()) else None
+    fingerprint = compute_dataset_fingerprint(folder, ext_dir)
+    return _cached_load(str(folder.resolve()), str(ext_dir) if ext_dir else "", fingerprint)

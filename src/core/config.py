@@ -6,7 +6,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = Path(os.getenv("CINERATE_DATA_DIR", str(PROJECT_ROOT / "data")))
 DATASET_DIR = DATA_DIR / "ml-latest-small"
-BOLLYWOOD_DIR = DATA_DIR / "bollywood"
+EXTENSIONS_DIR = DATA_DIR / "extensions"
 MODEL_DIR = Path(os.getenv("CINERATE_MODEL_DIR", str(PROJECT_ROOT / "models")))
 OUTPUT_DIR = Path(os.getenv("CINERATE_OUTPUT_DIR", str(PROJECT_ROOT / "outputs")))
 DOCS_DIR = PROJECT_ROOT / "docs"

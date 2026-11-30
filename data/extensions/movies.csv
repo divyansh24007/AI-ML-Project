@@ -1,0 +1,61 @@
+movieId,title,genres,industry
+200001,Dangal (2016),Action|Drama,Bollywood
+200002,Dilwale Dulhania Le Jayenge (1995),Comedy|Drama|Musical|Romance,Bollywood
+200003,Sholay (1975),Action|Adventure|Comedy|Drama,Bollywood
+200004,Zindagi Na Milegi Dobara (2011),Adventure|Comedy|Drama|Romance,Bollywood
+200005,Andhadhun (2018),Crime|Mystery|Thriller,Bollywood
+200006,Gangs of Wasseypur (2012),Action|Comedy|Crime|Drama|Thriller,Bollywood
+200007,Swades (2004),Drama,Bollywood
+200008,Rang De Basanti (2006),Comedy|Crime|Drama,Bollywood
+200009,Queen (2014),Adventure|Comedy|Drama,Bollywood
+200010,Barfi! (2012),Comedy|Drama|Romance,Bollywood
+200011,Chak De! India (2007),Drama,Bollywood
+200012,Kahaani (2012),Mystery|Thriller,Bollywood
+200013,Drishyam (2015),Crime|Drama|Mystery|Thriller,Bollywood
+200014,Dil Chahta Hai (2001),Comedy|Drama|Romance,Bollywood
+200015,Rockstar (2011),Drama|Musical|Romance,Bollywood
+200016,Bajrangi Bhaijaan (2015),Adventure|Comedy|Drama,Bollywood
+200017,My Name Is Khan (2010),Drama|Romance,Bollywood
+200018,Tumbbad (2018),Drama|Fantasy|Horror|Thriller,Bollywood
+200019,Devdas (2002),Drama|Musical|Romance,Bollywood
+200020,Jab We Met (2007),Comedy|Drama|Romance,Bollywood
+210001,Oppenheimer (2023),Drama|Thriller|IMAX,Hollywood
+210002,Dune: Part Two (2024),Action|Adventure|Sci-Fi|IMAX,Hollywood
+210003,Spider-Man: Across the Spider-Verse (2023),Action|Adventure|Animation|Sci-Fi,Hollywood
+210004,Everything Everywhere All at Once (2022),Action|Adventure|Comedy|Sci-Fi,Hollywood
+210005,Top Gun: Maverick (2022),Action|Drama|IMAX,Hollywood
+210006,Joker (2019),Crime|Drama|Thriller,Hollywood
+210007,Dune (2021),Adventure|Drama|Sci-Fi|IMAX,Hollywood
+210008,The Batman (2022),Action|Crime|Drama|Mystery,Hollywood
+210009,Avengers: Endgame (2019),Action|Adventure|Sci-Fi|IMAX,Hollywood
+210010,Knives Out (2019),Comedy|Crime|Drama|Mystery|Thriller,Hollywood
+210011,1917 (2019),Action|Drama|War|IMAX,Hollywood
+210012,Ford v Ferrari (2019),Action|Drama,Hollywood
+210013,Spider-Man: No Way Home (2021),Action|Adventure|Fantasy|Sci-Fi,Hollywood
+210014,Tenet (2020),Action|Sci-Fi|Thriller|IMAX,Hollywood
+210015,John Wick: Chapter 4 (2023),Action|Crime|Thriller,Hollywood
+210016,Poor Things (2023),Comedy|Drama|Romance|Sci-Fi,Hollywood
+210017,The Holdovers (2023),Comedy|Drama,Hollywood
+210018,Killers of the Flower Moon (2023),Crime|Drama|Mystery,Hollywood
+210019,Barbie (2023),Adventure|Comedy|Fantasy,Hollywood
+210020,Past Lives (2023),Drama|Romance,Hollywood
+220001,RRR (2022),Action|Adventure|Drama|IMAX,South Indian
+220002,Baahubali: The Beginning (2015),Action|Adventure|Drama|Fantasy,South Indian
+220003,Baahubali 2: The Conclusion (2017),Action|Adventure|Drama|Fantasy|IMAX,South Indian
+220004,K.G.F: Chapter 1 (2018),Action|Crime|Drama,South Indian
+220005,K.G.F: Chapter 2 (2022),Action|Crime|Drama|IMAX,South Indian
+220006,Kantara (2022),Action|Adventure|Drama|Mystery|Thriller,South Indian
+220007,Vikram (2022),Action|Crime|Thriller,South Indian
+220008,Kaithi (2019),Action|Crime|Thriller,South Indian
+220009,Jai Bhim (2021),Crime|Drama|Mystery,South Indian
+220010,96 (2018),Drama|Romance,South Indian
+220011,Super Deluxe (2019),Comedy|Crime|Drama|Thriller,South Indian
+220012,Soorarai Pottru (2020),Action|Drama,South Indian
+220013,Drishyam (2013),Crime|Drama|Mystery|Thriller,South Indian
+220014,Kumbalangi Nights (2019),Comedy|Drama|Romance,South Indian
+220015,Premam (2015),Comedy|Drama|Romance,South Indian
+220016,Aavesham (2024),Action|Comedy|Crime,South Indian
+220017,Manjummel Boys (2024),Adventure|Drama|Thriller,South Indian
+220018,Rangasthalam (2018),Action|Drama,South Indian
+220019,Mahanati (2018),Drama,South Indian
+220020,Eega (2012),Action|Comedy|Fantasy,South Indian

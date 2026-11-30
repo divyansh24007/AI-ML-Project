@@ -23,7 +23,7 @@
       }
     }
   </script>
-  <link rel="stylesheet" href="/static/styles.css?v=5" />
+  <link rel="stylesheet" href="/static/styles.css?v=6" />
 </head>
 <body class="mode-hero">
   <!-- =========================================================
@@ -49,9 +49,6 @@
         <button type="button" class="nav-item" data-open-tab="discover">
           <span>Discover</span>
         </button>
-        <button type="button" class="nav-item" data-open-industry="Bollywood">
-          <span>Bollywood</span>
-        </button>
         <button type="button" class="nav-item" data-open-tab="insights">
           <span>Insights</span>
         </button>
@@ -75,9 +72,9 @@
 
     <h1 class="hero-wordmark" id="hero-wordmark">CineRate</h1>
 
-    <div class="hero-links" id="hero-links" aria-label="Browse curated genres and industries">
+    <div class="hero-links" id="hero-links" aria-label="Browse curated genres">
       <button type="button" class="genre-link" data-genre="All">All Movies</button>
-      <button type="button" class="genre-link genre-highlight" data-open-industry="Bollywood">Bollywood</button>
+      <button type="button" class="genre-link" data-genre="Action">Action</button>
       <button type="button" class="genre-link" data-genre="Sci-Fi">Sci-Fi</button>
       <button type="button" class="genre-link" data-genre="Drama">Drama</button>
       <button type="button" class="genre-link" data-genre="Thriller">Thriller</button>
@@ -105,7 +102,7 @@
     </div>
 
     <div class="hero-hint-pill" aria-hidden="true">
-      Move cursor across 3D posters · Press <kbd>/</kbd> to search Hollywood &amp; Bollywood
+      Move cursor across 3D posters · Press <kbd>/</kbd> to search any film
     </div>
   </section>
 
@@ -122,7 +119,7 @@
           <span class="brand-tile brand-tile-sm" aria-hidden="true"><span class="brand-bar"></span></span>
           <div>
             <strong>CineRate Studio</strong>
-            <span class="ws-brand-sub">MovieLens + Curated Bollywood · Realistic ML Predictions</span>
+            <span class="ws-brand-sub">Global · New Hollywood · South Indian · Bollywood ML</span>
           </div>
         </div>
       </div>
@@ -136,7 +133,7 @@
       </nav>
 
       <div class="ws-topbar-right">
-        <span class="badge badge-neutral" id="studio-dataset-badge">9,762 Movies · 28 Bollywood</span>
+        <span class="badge badge-neutral" id="studio-dataset-badge">9,802 Movies · Global &amp; Indian Cinema</span>
       </div>
     </header>
 
@@ -149,7 +146,7 @@
           <div>
             <h2>Movie Rating Predictor</h2>
             <p class="muted">
-              Search any Hollywood, World Cinema, or Bollywood movie by title, MovieLens ID, tag, or IMDb ID (e.g., <code>tt1187043</code>).
+              Search any New Hollywood, South Indian, Bollywood, or World Cinema movie by title, ID, language/tag, or IMDb ID (e.g., <code>tt15398776</code>).
               Compare realistic audience-level ML estimates without artificial user-profile bias.
             </p>
           </div>
@@ -162,7 +159,7 @@
               <input
                 id="search-input"
                 type="text"
-                placeholder="Search title (3 Idiots, Dangal, Inception), tag, ID, or IMDb ID…"
+                placeholder="Search title (Oppenheimer, RRR, Kantara, 3 Idiots, Inception), tag, ID, or IMDb ID…"
                 autocomplete="off"
               />
               <div id="live-autocomplete" class="live-autocomplete is-hidden" role="listbox" aria-label="Instant movie suggestions"></div>
@@ -171,8 +168,10 @@
             <label for="search-industry" class="sr-only">Industry filter</label>
             <select id="search-industry" aria-label="Industry filter">
               <option value="All">All Cinema</option>
+              <option value="Hollywood">New Hollywood (2019–2024)</option>
+              <option value="South Indian">South Indian Cinema</option>
               <option value="Bollywood">Bollywood</option>
-              <option value="Global">Hollywood / Global</option>
+              <option value="Global">Global Classics (MovieLens)</option>
             </select>
 
             <label for="model-select" class="sr-only">Prediction model</label>
@@ -189,20 +188,27 @@
 
           <div class="quick-picks-groups">
             <div class="quick-picks">
+              <span class="qp-label">Hollywood:</span>
+              <button type="button" class="chip chip-holly" data-quick-id="210001">Oppenheimer (2023)</button>
+              <button type="button" class="chip chip-holly" data-quick-id="210002">Dune: Part Two (2024)</button>
+              <button type="button" class="chip chip-holly" data-quick-id="210003">Spider-Verse (2023)</button>
+              <button type="button" class="chip chip-holly" data-quick-id="210005">Top Gun: Maverick</button>
+              <button type="button" class="chip" data-quick-id="318">The Shawshank Redemption</button>
+            </div>
+            <div class="quick-picks">
+              <span class="qp-label">South Indian:</span>
+              <button type="button" class="chip chip-south" data-quick-id="220001">RRR (2022)</button>
+              <button type="button" class="chip chip-south" data-quick-id="220006">Kantara (2022)</button>
+              <button type="button" class="chip chip-south" data-quick-id="220007">Vikram (2022)</button>
+              <button type="button" class="chip chip-south" data-quick-id="220003">Baahubali 2 (2017)</button>
+              <button type="button" class="chip chip-south" data-quick-id="220013">Drishyam (2013)</button>
+            </div>
+            <div class="quick-picks">
               <span class="qp-label">Bollywood:</span>
               <button type="button" class="chip chip-bolly" data-quick-id="73881">3 Idiots (2009)</button>
               <button type="button" class="chip chip-bolly" data-quick-id="200001">Dangal (2016)</button>
-              <button type="button" class="chip chip-bolly" data-quick-id="200002">DDLJ (1995)</button>
               <button type="button" class="chip chip-bolly" data-quick-id="200005">Andhadhun (2018)</button>
               <button type="button" class="chip chip-bolly" data-quick-id="200003">Sholay (1975)</button>
-            </div>
-            <div class="quick-picks">
-              <span class="qp-label">Global Icons:</span>
-              <button type="button" class="chip" data-quick-id="318">The Shawshank Redemption</button>
-              <button type="button" class="chip" data-quick-id="2571">The Matrix</button>
-              <button type="button" class="chip" data-quick-id="79132">Inception</button>
-              <button type="button" class="chip" data-quick-id="5618">Spirited Away</button>
-              <button type="button" class="chip" data-quick-id="1">Toy Story</button>
             </div>
           </div>
         </div>
@@ -220,7 +226,7 @@
           <div>
             <h2>Discover &amp; Rank Movies</h2>
             <p class="muted">
-              Explore top-predicted Hollywood, World Cinema, and Bollywood films filtered by industry, genre, era, and rating support.
+              Explore top-predicted New Hollywood, South Indian, Bollywood, and World Cinema titles filtered by industry, genre, era, and rating support.
             </p>
           </div>
           <div class="filter-bar">
@@ -228,8 +234,10 @@
               <span>Industry</span>
               <select id="discover-industry">
                 <option value="All">All Cinema</option>
+                <option value="Hollywood">New Hollywood (2019–2024)</option>
+                <option value="South Indian">South Indian Cinema</option>
                 <option value="Bollywood">Bollywood</option>
-                <option value="Global">Hollywood / Global</option>
+                <option value="Global">Global Classics (MovieLens)</option>
               </select>
             </label>
             <label>
@@ -278,7 +286,7 @@
           <div>
             <h2>Dataset Overview &amp; Exploratory Insights</h2>
             <p class="muted">
-              Computed directly from validated GroupLens MovieLens <code>latest-small</code> merged with our 25-title curated Bollywood extension.
+              Computed directly from validated GroupLens MovieLens <code>latest-small</code> merged with curated New Hollywood, South Indian, and Bollywood extensions.
               Every chart includes a toggleable data table.
             </p>
           </div>
@@ -313,16 +321,16 @@
           <strong>Phase 1 Truth Statement</strong>
           <p>
             CineRate trains and evaluates regression and matrix-factorization models on historical ratings from GroupLens
-            <strong>MovieLens latest-small</strong> paired with a curated 25-title <strong>Bollywood cinema extension</strong>
-            (<code>data/bollywood/</code>). It does <strong>not</strong> scrape IMDb, retrieve live IMDb ratings, or require user accounts.
+            <strong>MovieLens latest-small</strong> paired with curated <strong>New Hollywood, South Indian, and Bollywood dataset extensions</strong>
+            (<code>data/extensions/</code>). It does <strong>not</strong> scrape IMDb, retrieve live IMDb ratings, or require user accounts.
             Movie predictions represent neutral audience-level estimates across the trained models (0.5–5.0 star scale).
           </p>
         </div>
 
         <div class="about-grid">
           <div class="card">
-            <h3>1. Collection &amp; Bollywood Integration</h3>
-            <p class="muted">Loads MovieLens CSVs alongside curated Bollywood metadata, IMDb mappings, tags, and ratings; verifies 0.5–5.0 bounds and computes a combined SHA-256 dataset fingerprint.</p>
+            <h3>1. Collection &amp; Regional Extensions</h3>
+            <p class="muted">Loads MovieLens CSVs alongside curated New Hollywood (2019–2024), South Indian (Telugu/Tamil/Malayalam/Kannada), and Bollywood metadata, IMDb mappings, tags, and ratings; verifies 0.5–5.0 bounds and computes a combined SHA-256 dataset fingerprint.</p>
           </div>
           <div class="card">
             <h3>2. Leak-Free Featurization</h3>
@@ -356,15 +364,15 @@
         <h3 id="spotlight-title">Quick Movie Lookup</h3>
         <button type="button" class="modal-close" id="spotlight-close-btn" aria-label="Close">✕</button>
       </div>
-      <p class="muted" style="margin:0 0 12px;font-size:13px;">Search Hollywood, World Cinema, or Bollywood movies by title, tag, or IMDb ID.</p>
+      <p class="muted" style="margin:0 0 12px;font-size:13px;">Search New Hollywood, South Indian, Bollywood, or World Cinema movies by title, language/tag, or IMDb ID.</p>
       <div class="search-bar" style="grid-template-columns:1fr;margin-bottom:10px;">
-        <input id="spotlight-input" type="text" placeholder="Type e.g. 3 Idiots, Dangal, Inception, Sholay, tt0111161…" autocomplete="off" />
+        <input id="spotlight-input" type="text" placeholder="Type e.g. Oppenheimer, RRR, Kantara, 3 Idiots, Inception, tt15398776…" autocomplete="off" />
       </div>
       <div id="spotlight-results" class="spotlight-results"></div>
     </div>
   </dialog>
 
-  <script type="module" src="/static/hero.js?v=5"></script>
-  <script type="module" src="/static/app.js?v=5"></script>
+  <script type="module" src="/static/hero.js?v=6"></script>
+  <script type="module" src="/static/app.js?v=6"></script>
 </body>
 </html>

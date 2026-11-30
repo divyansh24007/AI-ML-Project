@@ -28,9 +28,9 @@ def run_check_data() -> int:
     print(f"Excluded rating rows     : {r.ratings_excluded_rows:,}")
     print(f"Duplicate movies removed : {r.duplicate_movies_removed:,}")
     print(f"Missing release years    : {r.missing_year_count:,}")
-    print(f"Unique movies            : {r.movies_count:,} (Bollywood: {r.bollywood_movies_count:,})")
+    print(f"Unique movies            : {r.movies_count:,} (Bollywood: {r.bollywood_movies_count:,}, Hollywood New: {r.hollywood_movies_count:,}, South Indian: {r.south_movies_count:,})")
     print(f"Unique users             : {r.users_count:,}")
-    print(f"Bollywood extension rows : {r.bollywood_ratings_count:,}")
+    print(f"Extension rating rows    : {r.extension_ratings_count:,}")
     print(f"Tags rows available      : {r.tags_rows:,} (available={r.tags_available})")
     return 0
 
@@ -42,7 +42,7 @@ def run_train(force: bool = True) -> int:
     ds = load_dataset(download=True)
     print(
         f"Loaded {ds.report.ratings_valid_rows:,} ratings across {ds.report.movies_count:,} movies "
-        f"(Bollywood: {ds.report.bollywood_movies_count:,})."
+        f"(New Hollywood: {ds.report.hollywood_movies_count:,}, South Indian: {ds.report.south_movies_count:,}, Bollywood: {ds.report.bollywood_movies_count:,})."
     )
     bundle = train_and_save(force=force, dataset=ds)
     print("\nPRIMARY EVALUATION (80/20 random rating-level split, seed=42)")

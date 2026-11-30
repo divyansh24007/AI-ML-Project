@@ -1,4 +1,4 @@
-import { initHeroScene } from "/static/hero.js?v=5";
+import { initHeroScene } from "/static/hero.js?v=6";
 
 function esc(value) {
   return String(value ?? "")
@@ -9,9 +9,20 @@ function esc(value) {
     .replaceAll("'", "&#39;");
 }
 
+function industryBadgeClass(industry) {
+  if (industry === "Bollywood") return "badge-bollywood";
+  if (industry === "South Indian") return "badge-south";
+  if (industry === "Hollywood") return "badge-hollywood";
+  return "badge-neutral";
+}
+
+function industryLabel(industry) {
+  return industry === "Global" ? "Global Cinema" : String(industry || "Global Cinema");
+}
+
 const state = {
   activeTab: "predictor",
-  selectedMovieId: 73881, // Default showcase movie: 3 Idiots (or Shawshank via quick pick)
+  selectedMovieId: 210001, // Oppenheimer (2023) default studio showcase selection
   posterManifestByMovieId: new Map(),
   sheetW: 2336,
   sheetH: 1744,
@@ -134,10 +145,10 @@ function renderPosterArt(movie) {
     `;
   }
   const genresText = (movie.genres || []).slice(0, 3).join(" · ") || "Catalogue Entry";
-  const isBolly = movie.industry === "Bollywood";
+  const tagLine = movie.industry === "Global" ? "MOVIELENS" : String(movie.industry || "CATALOG").toUpperCase();
   return `
-    <div class="poster-art poster-typographic ${isBolly ? "is-bollywood" : ""}">
-      <div class="pt-year">${esc(movie.year || "—")} · ${isBolly ? "BOLLYWOOD" : "MOVIELENS"} #${esc(movie.movie_id)}</div>
+    <div class="poster-art poster-typographic ${movie.industry === "Bollywood" ? "is-bollywood" : ""}">
+      <div class="pt-year">${esc(movie.year || "—")} · ${esc(tagLine)} #${esc(movie.movie_id)}</div>
       <div class="pt-title">${esc(movie.title)}</div>
       <div class="pt-genres">${esc(genresText)}</div>
     </div>
@@ -159,7 +170,7 @@ async function handleSearch(query) {
       el.predictionResult.innerHTML = `
         <div class="empty-state">
           No matching movie found for <strong>${esc(query)}</strong> in ${esc(industry === "All" ? "the catalogue" : industry)}.
-          Try another title (e.g., <code>3 Idiots</code>, <code>Dangal</code>, <code>Inception</code>) or IMDb ID (e.g., <code>tt1187043</code>).
+          Try another title (e.g., <code>Oppenheimer</code>, <code>RRR</code>, <code>3 Idiots</code>, <code>Inception</code>) or IMDb ID (e.g., <code>tt15398776</code>).
         </div>
       `;
       return;
@@ -205,7 +216,6 @@ async function runPrediction(movieId) {
 
 function renderPredictionResult(data) {
   const m = data.movie;
-  const isBolly = m.industry === "Bollywood";
   const imdbUrl = m.imdb_id ? `https://www.imdb.com/title/${encodeURIComponent(m.imdb_id)}/` : null;
   const tagsHtml = (m.tags || []).length
     ? `<div class="tag-list">${m.tags.map((t) => `<span class="tag-pill">${esc(t)}</span>`).join("")}</div>`
@@ -215,9 +225,7 @@ function renderPredictionResult(data) {
     ? `<span class="badge badge-warning">Cold-Start Fallback</span>`
     : `<span class="badge badge-positive">${esc(data.confidence_label)}</span>`;
 
-  const industryBadge = isBolly
-    ? `<span class="badge badge-bollywood">Bollywood</span>`
-    : `<span class="badge badge-neutral">Global Cinema</span>`;
+  const industryBadge = `<span class="badge ${industryBadgeClass(m.industry)}">${esc(industryLabel(m.industry))}</span>`;
 
   const starFillPct = Math.max(0, Math.min(100, ((data.estimate - 0.5) / 4.5) * 100));
   const commAvg = Number(m.community_mean || 0);
@@ -272,7 +280,7 @@ function renderPredictionResult(data) {
               <button type="button" class="similar-card" data-jump-movie="${s.movie.movie_id}">
                 <div>
                   <div style="display:flex;justify-content:space-between;gap:6px;align-items:center;">
-                    <span class="badge ${s.movie.industry === "Bollywood" ? "badge-bollywood" : "badge-neutral"}">${esc(s.movie.industry)}</span>
+                    <span class="badge ${industryBadgeClass(s.movie.industry)}">${esc(s.movie.industry)}</span>
                     <span class="muted" style="font-size:11px;">${Math.round(s.similarity * 100)}% match</span>
                   </div>
                   <strong style="display:block;margin-top:8px;font-size:13px;line-height:1.3;">${esc(s.movie.title)}</strong>
@@ -377,13 +385,12 @@ async function loadDiscover() {
     el.discoverGrid.innerHTML = items
       .map((entry) => {
         const m = entry.movie;
-        const isBolly = m.industry === "Bollywood";
         const imdbUrl = m.imdb_id ? `https://www.imdb.com/title/${encodeURIComponent(m.imdb_id)}/` : null;
         return `
           <article class="rec-card">
             <div>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <span class="badge ${isBolly ? "badge-bollywood" : "badge-neutral"}">${esc(m.industry)}</span>
+                <span class="badge ${industryBadgeClass(m.industry)}">${esc(m.industry)}</span>
                 <span class="badge badge-neutral">${esc(m.year || "—")}</span>
               </div>
               <h3>${esc(m.title)}</h3>
@@ -441,11 +448,23 @@ async function loadInsights() {
       )
       .join("");
 
+    const renderHighlightCard = (titleText, rows) => `
+      <div class="card">
+        <h3>${esc(titleText)}</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Title</th><th>Mean</th><th>Ratings</th></tr></thead>
+            <tbody>${(rows || []).map((m) => `<tr><td>${esc(m.title)}</td><td>★ ${m.mean.toFixed(2)}</td><td>${m.count.toLocaleString()}</td></tr>`).join("")}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
     el.insightsContent.innerHTML = `
       <div class="kpi-grid">
-        <div class="kpi-card"><div class="kpi-label">Total Valid Ratings</div><div class="kpi-value">${r.ratings_valid_rows.toLocaleString()}</div><div class="kpi-note">Includes ${r.bollywood_ratings_count.toLocaleString()} Bollywood supplement ratings</div></div>
-        <div class="kpi-card"><div class="kpi-label">Total Movies</div><div class="kpi-value">${r.movies_count.toLocaleString()}</div><div class="kpi-note">MovieLens + Bollywood combined</div></div>
-        <div class="kpi-card"><div class="kpi-label">Bollywood Titles</div><div class="kpi-value" style="color:var(--bollywood)">${r.bollywood_movies_count.toLocaleString()}</div><div class="kpi-note">Indian cinema highlights &amp; classics</div></div>
+        <div class="kpi-card"><div class="kpi-label">Total Valid Ratings</div><div class="kpi-value">${r.ratings_valid_rows.toLocaleString()}</div><div class="kpi-note">Includes ${r.extension_ratings_count.toLocaleString()} extension ratings</div></div>
+        <div class="kpi-card"><div class="kpi-label">Total Movies</div><div class="kpi-value">${r.movies_count.toLocaleString()}</div><div class="kpi-note">MovieLens + regional &amp; modern extensions</div></div>
+        <div class="kpi-card"><div class="kpi-label">Hollywood · South · Bollywood</div><div class="kpi-value" style="color:var(--accent);font-size:20px;">${r.hollywood_movies_count} · ${r.south_movies_count} · ${r.bollywood_movies_count}</div><div class="kpi-note">Curated modern &amp; regional titles</div></div>
         <div class="kpi-card"><div class="kpi-label">Community Tags</div><div class="kpi-value">${r.tags_rows.toLocaleString()}</div><div class="kpi-note">${r.genres_count} genre categories</div></div>
       </div>
 
@@ -466,7 +485,7 @@ async function loadInsights() {
 
         <div class="card">
           <h3>Average Rating by Genre</h3>
-          <p class="muted" style="font-size:12px;margin:0 0 8px;">Descriptive means only across MovieLens + Bollywood ratings.</p>
+          <p class="muted" style="font-size:12px;margin:0 0 8px;">Descriptive means only across MovieLens + extended ratings.</p>
           ${genreBars}
           <details>
             <summary>Show accessible data table</summary>
@@ -481,15 +500,12 @@ async function loadInsights() {
       </div>
 
       <div class="insights-grid" style="margin-top:16px;">
-        <div class="card">
-          <h3>Bollywood Cinema Highlights</h3>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Title</th><th>Mean</th><th>Ratings</th></tr></thead>
-              <tbody>${(data.bollywood_highlights || []).map((m) => `<tr><td>${esc(m.title)}</td><td>★ ${m.mean.toFixed(2)}</td><td>${m.count.toLocaleString()}</td></tr>`).join("")}</tbody>
-            </table>
-          </div>
-        </div>
+        ${renderHighlightCard("New Hollywood Highlights (2019–2024)", data.hollywood_highlights)}
+        ${renderHighlightCard("South Indian Cinema Highlights", data.south_highlights)}
+      </div>
+
+      <div class="insights-grid" style="margin-top:16px;">
+        ${renderHighlightCard("Bollywood Cinema Highlights", data.bollywood_highlights)}
 
         <div class="card">
           <h3>Most-Rated Titles Overall &amp; Top Tags</h3>
@@ -633,7 +649,7 @@ async function renderAutocomplete(query, targetEl, onPick) {
             <div class="muted" style="font-size:11px;">${esc((m.genres || []).slice(0, 3).join(" · "))}</div>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-            <span class="badge ${m.industry === "Bollywood" ? "badge-bollywood" : "badge-neutral"}">${esc(m.industry)}</span>
+            <span class="badge ${industryBadgeClass(m.industry)}">${esc(m.industry)}</span>
             <span style="font-size:12px;color:var(--accent);font-weight:600;">★ ${Number(m.community_mean || 0).toFixed(2)}</span>
           </div>
         </button>
@@ -675,7 +691,7 @@ async function bootstrap() {
     state.heroController = heroController;
     const r = insightsPreview.validation_report;
     if (el.studioDatasetBadge && r) {
-      el.studioDatasetBadge.textContent = `${r.movies_count.toLocaleString()} Movies · ${r.bollywood_movies_count} Bollywood`;
+      el.studioDatasetBadge.textContent = `${r.movies_count.toLocaleString()} Movies · Hollywood ${r.hollywood_movies_count} · South ${r.south_movies_count} · Bollywood ${r.bollywood_movies_count}`;
     }
 
     (insightsPreview.genre_names || []).forEach((g) => {
@@ -695,16 +711,6 @@ async function bootstrap() {
 // Navigation bindings
 document.querySelectorAll("[data-open-tab]").forEach((btn) => {
   btn.addEventListener("click", () => showWorkspace(btn.dataset.openTab));
-});
-
-document.querySelectorAll("[data-open-industry]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    el.discoverIndustry.value = btn.dataset.openIndustry;
-    el.discoverGenre.value = "All";
-    el.discoverEra.value = "All";
-    el.discoverMinRatings.value = "10";
-    showWorkspace("discover");
-  });
 });
 
 document.querySelectorAll("[data-genre]").forEach((btn) => {
@@ -785,7 +791,7 @@ function openSpotlight() {
   if (typeof el.spotlightModal.showModal === "function") {
     el.spotlightModal.showModal();
     el.spotlightInput.value = "";
-    renderAutocomplete("3 Idiots", el.spotlightResults, async (movieId) => {
+    renderAutocomplete("Oppenheimer", el.spotlightResults, async (movieId) => {
       el.spotlightModal.close();
       showWorkspace("predictor");
       await runPrediction(movieId);
@@ -801,7 +807,7 @@ el.spotlightCloseBtn.addEventListener("click", () => el.spotlightModal.close());
 el.spotlightInput.addEventListener("input", () => {
   clearTimeout(state.spotlightTimer);
   state.spotlightTimer = setTimeout(() => {
-    renderAutocomplete(el.spotlightInput.value || "3 Idiots", el.spotlightResults, async (movieId) => {
+    renderAutocomplete(el.spotlightInput.value || "Oppenheimer", el.spotlightResults, async (movieId) => {
       el.spotlightModal.close();
       showWorkspace("predictor");
       await runPrediction(movieId);

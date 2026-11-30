@@ -1,34 +1,36 @@
 # CineRate — Movie Rating Prediction & 3D Showcase
 
-> Global Cinema + Bollywood rating prediction (`Ensemble Consensus`, **SVD**, **Ridge**, **Random Forest**) with a Three.js r160 3D interactive movie-poster showcase.
+> Global Cinema, New Hollywood (`2019–2024`), South Indian Cinema, and Bollywood rating prediction with a Three.js r160 3D movie-poster hero.
 
-## Highlights
-- **3D Poster Showcase (`/`):** Diagonal row of 32 interactive 3D posters (Global + Bollywood) with spring wave hover HUD, `/` Spotlight quick search, and click-to-predict.
-- **Realistic ML Predictor (`src/services/`):** Neutral audience-level predictions across **Ensemble Consensus**, **Biased SVD**, **Ridge Regression**, **Random Forest**, and **Global Mean Baseline** on MovieLens `latest-small` + curated Bollywood extension (`102,259` valid ratings, `9,762` movies including `28` Bollywood titles, `3,795` tags), plus 20D SVD latent-space similar movies.
-- **Discover & Rank:** Filter and rank Global & Bollywood titles by industry, genre, era, rating support, and model score.
-- *Scope note: IMDb IDs link out cleanly (`tt...`) with zero live IMDb scraping; `data/bollywood/` is a curated synthetic-supplement extension.*
+## Features
+- **3D Movie Poster Showcase (`/`):** Diagonal row of 32 interactive 3D posters with spring wave hover HUD, `/` Spotlight quick search, and click-to-predict.
+- **Realistic ML Pipeline (`src/services/`):** Leak-free comparison of **Ensemble Consensus**, **Biased Matrix Factorization (SVD)**, **Ridge Regression**, **Random Forest**, and **Global Mean Baseline** across MovieLens `latest-small` + curated `data/extensions/` (`104,841` valid ratings across `9,802` movies, `3,968` tags), plus 20D SVD cosine-similar movies.
+- **CineRate Studio:** Search by title, MovieLens ID, language/tag, or IMDb ID (`tt...`); browse New Hollywood, South Indian, and Bollywood quick picks; rank movies in **Discover & Rank**; and inspect splits/charts.
+- *Scope note: IMDb IDs link out cleanly with zero live IMDb scraping; `data/extensions/` (`movies.csv`, `links.csv`, `ratings.csv`, `tags.csv`) is a curated regional & modern supplement.*
 
-## Quickstart (Windows / Python 3.13)
+## Run from VS Code Terminal (Windows / Python 3.13)
 
 ```powershell
-py -3.13 -m venv .venv
+# 1. Activate the local Python 3.13 environment
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+
+# 2. (First time only or after data edits) Train & build outputs
 python main.py --train
-pytest -q
-python main.py --serve --open
+
+# 3. Start the FastAPI app + 3D Poster Hero on localhost
+python main.py --serve --host 127.0.0.1 --port 8011 --open
 ```
 
-Or run **`setup_windows.bat`** then **`run_app.bat`**. *(Streamlit UI: `python -m streamlit run app.py`)*
+Fresh clone setup: `.\setup_windows.bat` (creates `.venv`, installs dependencies, downloads MovieLens, trains models), then `.\run_app.bat` (or `.\.venv\Scripts\python.exe main.py --serve --port 8011`).
 
-## Primary Results (`80/20` Random Split, `seed=42`, `20,452` Test Samples)
+## Primary Results (`80/20` Random Split, `seed=42`, `20,969` Test Samples)
 
 | Model | MAE ↓ | RMSE ↓ | R² ↑ | Latent Similarity |
 |---|---:|---:|---:|---|
-| **Ridge Regression** | 0.6666 | 0.8676 | 0.3038 | No |
-| **Matrix Factorization (SVD)** | 0.6655 | 0.8697 | 0.3005 | **Yes (20D ALS)** |
-| **Random Forest Regressor** | 0.6854 | 0.8907 | 0.2663 | No |
-| **Global Mean Baseline** | 0.8237 | 1.0398 | -0.0000 | No |
+| **Ridge Regression** | 0.6617 | 0.8583 | 0.3061 | No |
+| **Matrix Factorization (SVD)** | 0.6645 | 0.8648 | 0.2956 | **Yes (20D ALS)** |
+| **Random Forest Regressor** | 0.6787 | 0.8810 | 0.2690 | No |
+| **Global Mean Baseline** | 0.8192 | 1.0305 | -0.0001 | No |
 
 ## Docs
-[PRD](docs/PRD.md) · [Project Report](docs/PROJECT_REPORT.md) · [Viva Notes](docs/VIVA_NOTES.md) · [Architecture](docs/01_FRONTEND_ARCHITECTURE.md) · [Modeling & API](docs/02_MODELING_AND_API_SPEC.md)
+[PRD](docs/PRD.md) · [Project Report](docs/PROJECT_REPORT.md) · [Viva Notes](docs/VIVA_NOTES.md) · [Architecture](docs/01_FRONTEND_ARCHITECTURE.md) · [Modeling & API](docs/02_MODELING_AND_API_SPEC.md) · [Operations](docs/03_INFRASTRUCTURE_AND_OPERATIONS.md)

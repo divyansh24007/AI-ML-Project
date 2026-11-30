@@ -62,10 +62,18 @@ def test_row_to_movie_record_and_bollywood_catalog_integration(synthetic_dataset
     assert rec.industry == "Global"
     assert "Animation" in rec.genres
 
-    # Verify full local dataset includes Bollywood extension cleanly
+    # Verify full local dataset includes Bollywood, New Hollywood, and South Indian extensions cleanly
     ds_full = load_dataset(download=False)
     assert ds_full.report.bollywood_movies_count >= 25
-    assert ds_full.report.bollywood_ratings_count >= 1000
-    bolly_hits = resolve_movie_query("bollywood", ds_full.movies, ds_full.links, limit=15)
-    assert not bolly_hits.empty
-    assert (bolly_hits["industry"] == "Bollywood").all()
+    assert ds_full.report.hollywood_movies_count >= 20
+    assert ds_full.report.south_movies_count >= 20
+    assert ds_full.report.extension_ratings_count >= 3500
+
+    for keyword, expected_ind in [
+        ("bollywood", "Bollywood"),
+        ("hollywood", "Hollywood"),
+        ("south", "South Indian"),
+    ]:
+        hits = resolve_movie_query(keyword, ds_full.movies, ds_full.links, limit=15)
+        assert not hits.empty
+        assert (hits["industry"] == expected_ind).all()

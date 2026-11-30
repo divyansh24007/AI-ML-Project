@@ -59,13 +59,16 @@ def run_streamlit_app() -> None:
             label_visibility="collapsed",
         )
         st.divider()
-        st.caption(f"Movies: {ds.report.movies_count:,} (Bollywood: {ds.report.bollywood_movies_count:,})")
+        st.caption(
+            f"Movies: {ds.report.movies_count:,} "
+            f"(Hollywood: {ds.report.hollywood_movies_count:,} · South: {ds.report.south_movies_count:,} · Bollywood: {ds.report.bollywood_movies_count:,})"
+        )
         st.caption(f"Valid Ratings: {ds.report.ratings_valid_rows:,}")
 
     if page == "Movie Predictor":
         st.header("Movie Rating Predictor")
         with st.form("movie_search_form"):
-            query = st.text_input("Search title, MovieLens ID, Bollywood movie, or IMDb ID", placeholder="e.g. 3 Idiots, Dangal, Inception, tt0111161")
+            query = st.text_input("Search title, MovieLens ID, Bollywood/Hollywood/South Indian movie, or IMDb ID", placeholder="e.g. Oppenheimer, RRR, 3 Idiots, Inception, tt0111161")
             chosen_model = st.selectbox(
                 "Prediction model",
                 ["Ensemble Consensus", "Matrix Factorization (SVD)", "Ridge Regression", "Random Forest Regressor", "Global Mean Baseline"],
@@ -103,7 +106,7 @@ def run_streamlit_app() -> None:
 
     elif page == "Discover & Rank":
         st.header("Discover & Rank Movies")
-        industry_choice = st.selectbox("Industry", ["All", "Bollywood", "Global"])
+        industry_choice = st.selectbox("Industry", ["All", "Hollywood", "South Indian", "Bollywood", "Global"])
         genre_choice = st.selectbox("Genre", ["All"] + ds.genre_names)
         rec_res = discover_movies(bundle, ds.movies, limit=12, industry=industry_choice, genre=genre_choice)
         if rec_res.ok and rec_res.value:
@@ -120,7 +123,7 @@ def run_streamlit_app() -> None:
         st.header("Dataset Overview & Exploratory Analysis")
         k1, k2, k3, k4 = st.columns(4)
         k1.metric("Valid Ratings", f"{ds.report.ratings_valid_rows:,}")
-        k2.metric("Movies", f"{ds.report.movies_count:,}")
+        k2.metric("New Hollywood / South", f"{ds.report.hollywood_movies_count} / {ds.report.south_movies_count}")
         k3.metric("Bollywood Titles", f"{ds.report.bollywood_movies_count:,}")
         k4.metric("Community Tags", f"{ds.report.tags_rows:,}")
         st.dataframe(ds.merged[["movieId", "title", "industry", "genres", "year", "rating"]].head(12), width="stretch", hide_index=True)
@@ -140,4 +143,4 @@ def run_streamlit_app() -> None:
 
     elif page == "About & Scope":
         st.header("About CineRate")
-        st.info("CineRate combines MovieLens latest-small with a curated Bollywood cinema extension. It does not scrape IMDb or fetch live IMDb scores.")
+        st.info("CineRate combines MovieLens latest-small with curated New Hollywood, South Indian, and Bollywood dataset extensions. It does not scrape IMDb or fetch live IMDb scores.")

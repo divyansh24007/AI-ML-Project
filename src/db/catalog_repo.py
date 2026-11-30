@@ -51,7 +51,7 @@ def resolve_movie_query(
     links: pd.DataFrame,
     limit: int = 30,
 ) -> pd.DataFrame:
-    """Search the local MovieLens + Bollywood catalogue by title, ID, industry, tag, or IMDb ID."""
+    """Search the MovieLens + extended catalogue by title, ID, industry, tag, or IMDb ID."""
     text = str(query or "").strip()
     if not text:
         return movies.iloc[0:0].copy()
@@ -68,15 +68,27 @@ def resolve_movie_query(
             return exact_id.head(limit).copy()
 
     query_lower = text.lower()
-    if query_lower == "bollywood":
-        bolly = movies[movies["industry"] == "Bollywood"].sort_values(
+    industry_alias = {
+        "bollywood": "Bollywood",
+        "hollywood": "Hollywood",
+        "south": "South Indian",
+        "south indian": "South Indian",
+    }.get(query_lower)
+    if industry_alias:
+        matched_ind = movies[movies["industry"] == industry_alias].sort_values(
             ["movie_count", "movie_mean"], ascending=[False, False]
         )
-        return bolly.head(limit).copy()
+        return matched_ind.head(limit).copy()
 
     titles_lower = movies["title"].astype(str).str.lower()
-    tags_lower = movies["tags"].fillna("").astype(str).str.lower() if "tags" in movies.columns else pd.Series("", index=movies.index)
-    substr_mask = titles_lower.str.contains(query_lower, regex=False, na=False) | tags_lower.str.contains(query_lower, regex=False, na=False)
+    tags_lower = (
+        movies["tags"].fillna("").astype(str).str.lower()
+        if "tags" in movies.columns
+        else pd.Series("", index=movies.index)
+    )
+    substr_mask = titles_lower.str.contains(query_lower, regex=False, na=False) | tags_lower.str.contains(
+        query_lower, regex=False, na=False
+    )
     found = movies[substr_mask].copy()
     if found.empty:
         tokens = [tok for tok in query_lower.split() if tok]
@@ -88,11 +100,15 @@ def resolve_movie_query(
             found = movies[token_mask].copy()
 
     if not found.empty:
-        found = found.assign(
-            _exact=(found["title"].astype(str).str.lower() == query_lower).astype(int),
-            _prefix=found["title"].astype(str).str.lower().str.startswith(query_lower).astype(int),
-        ).sort_values(
-            ["_exact", "_prefix", "movie_count", "movie_mean", "movieId"],
-            ascending=[False, False, False, False, True],
-        ).drop(columns=["_exact", "_prefix"])
+        found = (
+            found.assign(
+                _exact=(found["title"].astype(str).str.lower() == query_lower).astype(int),
+                _prefix=found["title"].astype(str).str.lower().str.startswith(query_lower).astype(int),
+            )
+            .sort_values(
+                ["_exact", "_prefix", "movie_count", "movie_mean", "movieId"],
+                ascending=[False, False, False, False, True],
+            )
+            .drop(columns=["_exact", "_prefix"])
+        )
     return found.head(limit)

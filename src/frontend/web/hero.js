@@ -192,9 +192,11 @@ export async function initHeroScene({ initialPosters, onSelectMovie }) {
     const { item } = book;
     const m = item.movie;
     const genres = (m.genres || []).slice(0, 3).join(" · ") || "Catalogue";
-    const isBolly = m.industry === "Bollywood";
-    hudIndustry.textContent = isBolly ? "Bollywood" : "Global";
-    hudIndustry.classList.toggle("is-bollywood", isBolly);
+    const ind = m.industry || "Global";
+    hudIndustry.textContent = ind;
+    hudIndustry.classList.toggle("is-bollywood", ind === "Bollywood");
+    hudIndustry.classList.toggle("is-south", ind === "South Indian");
+    hudIndustry.classList.toggle("is-hollywood", ind === "Hollywood");
     hudKicker.textContent = `${m.year || "—"} · ${genres}`;
     hudTitle.textContent = m.title;
     hudMl.textContent = item.predicted_rating != null

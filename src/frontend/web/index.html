@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineRate — 3D Movie Poster Showcase &amp; Rating Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Libre+Caslon+Display&display=swap"
+    rel="stylesheet"
+  />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="mode-hero">
+  <!-- =========================================================
+       STAGE 1: FOLIO-INSPIRED 3D MOVIE POSTER HERO (fixed 100vh)
+       ========================================================= -->
+  <section id="hero-stage" class="hero-stage" aria-label="CineRate 3D Movie Poster Hero">
+    <nav class="hero-nav" aria-label="Primary hero navigation">
+      <a href="#hero" class="brand-lockup" id="hero-brand-link" aria-label="CineRate Home">
+        <span class="brand-tile" aria-hidden="true">
+          <span class="brand-bar"></span>
+        </span>
+        <span class="brand-copy">
+          <span class="brand-name">CineRate</span>
+          <span class="brand-sub">movie intelligence</span>
+        </span>
+      </a>
+
+      <div class="nav-center">
+        <button type="button" class="nav-item" data-open-tab="predictor">
+          <span>Predictor</span>
+          <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
+        </button>
+        <button type="button" class="nav-item" data-open-tab="for-you">
+          <span>For You</span>
+        </button>
+        <button type="button" class="nav-item" data-open-tab="insights">
+          <span>Insights</span>
+        </button>
+        <button type="button" class="nav-item" data-open-tab="evaluation">
+          <span>Models</span>
+          <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
+        </button>
+      </div>
+
+      <div class="nav-right">
+        <button type="button" class="nav-user" id="hero-user-btn" title="Switch MovieLens user profile">
+          Profile #<span id="hero-user-id">1</span>
+        </button>
+        <button type="button" class="nav-pill" data-open-tab="predictor">
+          Start predicting
+        </button>
+      </div>
+    </nav>
+
+    <h1 class="hero-wordmark" id="hero-wordmark">CineRate</h1>
+
+    <div class="hero-links" id="hero-links" aria-label="Browse curated genres">
+      <button type="button" class="genre-link" data-genre="All">Top Rated</button>
+      <button type="button" class="genre-link" data-genre="Sci-Fi">Sci-Fi</button>
+      <button type="button" class="genre-link" data-genre="Drama">Drama</button>
+      <button type="button" class="genre-link" data-genre="Thriller">Thriller</button>
+      <button type="button" class="genre-link" data-genre="Crime">Crime</button>
+      <button type="button" class="genre-link" data-genre="Animation">Animation</button>
+      <button type="button" class="genre-link" data-genre="Film-Noir">Film-Noir</button>
+      <button type="button" class="genre-link" data-open-tab="about">Methodology</button>
+    </div>
+
+    <canvas id="hero-canvas" class="hero-canvas" aria-label="Interactive 3D row of 32 movie posters"></canvas>
+
+    <!-- Unobtrusive cinema HUD pill when hovering a 3D movie poster -->
+    <div id="hero-hover-hud" class="hero-hover-hud is-hidden" aria-live="polite">
+      <div class="hud-kicker" id="hud-kicker">1994 · Crime · Drama</div>
+      <div class="hud-title" id="hud-title">Shawshank Redemption, The</div>
+      <div class="hud-scores">
+        <span id="hud-community">MovieLens Avg: ★ 4.43 (317)</span>
+        <span class="hud-dot">·</span>
+        <span id="hud-svd" class="hud-svd">SVD Est: ★ —</span>
+      </div>
+      <div class="hud-cta">Click poster to open predictor →</div>
+    </div>
+
+    <!-- Fallback status if WebGL fails -->
+    <div id="hero-webgl-fallback" class="hero-fallback is-hidden" role="status">
+      <p>Interactive 3D WebGL view unavailable in this browser. Open the CineRate Studio below.</p>
+      <button type="button" class="nav-pill" data-open-tab="predictor">Open CineRate Studio</button>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       STAGE 2: CINERATE STUDIO WORKSPACE
+       ========================================================= -->
+  <main id="workspace-stage" class="workspace-stage is-hidden" aria-label="CineRate ML Workspace">
+    <header class="ws-topbar">
+      <div class="ws-topbar-left">
+        <button type="button" class="ws-back-btn" id="back-to-hero-btn">
+          ← 3D Showcase
+        </button>
+        <div class="ws-brand">
+          <span class="brand-tile brand-tile-sm" aria-hidden="true"><span class="brand-bar"></span></span>
+          <div>
+            <strong>CineRate Studio</strong>
+            <span class="ws-brand-sub">MovieLens latest-small · Academic ML Prototype</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="ws-tabs" role="tablist" aria-label="Workspace views">
+        <button type="button" role="tab" class="ws-tab is-active" data-tab="predictor" aria-selected="true">Movie Predictor</button>
+        <button type="button" role="tab" class="ws-tab" data-tab="for-you" aria-selected="false">For You</button>
+        <button type="button" role="tab" class="ws-tab" data-tab="insights" aria-selected="false">Data &amp; Insights</button>
+        <button type="button" role="tab" class="ws-tab" data-tab="evaluation" aria-selected="false">Model Evaluation</button>
+        <button type="button" role="tab" class="ws-tab" data-tab="about" aria-selected="false">About &amp; Scope</button>
+      </nav>
+
+      <div class="ws-profile-controls">
+        <label for="user-select" class="sr-only">MovieLens User ID</label>
+        <div class="profile-picker">
+          <span class="profile-label">User Profile</span>
+          <select id="user-select" aria-label="MovieLens User ID"></select>
+        </div>
+      </div>
+    </header>
+
+    <div class="ws-container">
+      <!-- Persistent Anonymous Profile Strip -->
+      <section class="profile-strip" id="profile-strip" aria-label="Selected MovieLens user summary">
+        <div class="profile-strip-main">
+          <span class="badge badge-neutral">Anonymous MovieLens ID</span>
+          <strong id="profile-heading">User #1</strong>
+          <span id="profile-stats-text" class="muted">Loading historical profile summary…</span>
+        </div>
+        <div class="profile-strip-genres" id="profile-genres"></div>
+      </section>
+
+      <!-- Global inline alert banner -->
+      <div id="ws-alert" class="ws-alert is-hidden" role="alert"></div>
+
+      <!-- TAB 1: MOVIE PREDICTOR -->
+      <section id="panel-predictor" class="ws-panel" role="tabpanel">
+        <div class="panel-header">
+          <div>
+            <h2>Find a Movie &amp; Predict Rating</h2>
+            <p class="muted">
+              Search the local MovieLens catalogue by title, MovieLens ID, or linked IMDb ID (e.g., <code>tt0111161</code>).
+              Model estimates are separate from historical MovieLens community averages.
+            </p>
+          </div>
+        </div>
+
+        <form id="search-form" class="search-bar" role="search">
+          <label for="search-input" class="sr-only">Search movies</label>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Search title, MovieLens ID (318), or IMDb ID (tt0111161)…"
+            autocomplete="off"
+          />
+          <label for="model-select" class="sr-only">Prediction model</label>
+          <select id="model-select" aria-label="Prediction model">
+            <option value="Matrix Factorization (SVD)">Matrix Factorization (SVD) · Personalized</option>
+            <option value="Ridge Regression">Ridge Regression · Best RMSE</option>
+            <option value="Random Forest Regressor">Random Forest Regressor</option>
+            <option value="Global Mean Baseline">Global Mean Baseline</option>
+          </select>
+          <button type="submit" class="btn-primary">Search &amp; Predict</button>
+        </form>
+
+        <div class="quick-picks" aria-label="Quick sample movies">
+          <span class="muted">Quick picks:</span>
+          <button type="button" class="chip" data-quick-id="318">The Shawshank Redemption</button>
+          <button type="button" class="chip" data-quick-id="2571">The Matrix</button>
+          <button type="button" class="chip" data-quick-id="79132">Inception</button>
+          <button type="button" class="chip" data-quick-id="5618">Spirited Away</button>
+          <button type="button" class="chip" data-quick-id="858">The Godfather</button>
+          <button type="button" class="chip" data-quick-id="1">Toy Story</button>
+        </div>
+
+        <div id="search-matches" class="search-matches is-hidden" aria-label="Search matches"></div>
+
+        <div id="prediction-result" class="prediction-layout">
+          <div class="empty-state">Select or search a movie above (or click any 3D poster in the showcase) to inspect predictions.</div>
+        </div>
+      </section>
+
+      <!-- TAB 2: FOR YOU -->
+      <section id="panel-for-you" class="ws-panel is-hidden" role="tabpanel">
+        <div class="panel-header panel-header-split">
+          <div>
+            <h2>Personalized Recommendations</h2>
+            <p class="muted">
+              Ranked for <strong id="foryou-user-label">User #1</strong> using <strong>Matrix Factorization (SVD)</strong>
+              latent user–item interactions. Already-rated titles are excluded by default.
+            </p>
+          </div>
+          <div class="filter-bar">
+            <label>
+              <span>Genre</span>
+              <select id="foryou-genre">
+                <option value="All">All Genres</option>
+              </select>
+            </label>
+            <label>
+              <span>Min ratings</span>
+              <select id="foryou-min-ratings">
+                <option value="5" selected>5+ ratings</option>
+                <option value="20">20+ ratings</option>
+                <option value="50">50+ ratings</option>
+                <option value="0">Include rare (0+)</option>
+              </select>
+            </label>
+            <label>
+              <span>Show</span>
+              <select id="foryou-limit">
+                <option value="8">Top 8</option>
+                <option value="12" selected>Top 12</option>
+                <option value="24">Top 24</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="provenance-note">
+          <span class="badge badge-positive">Personalized Ranker</span>
+          <span>
+            Why SVD instead of Ridge? Ridge Regression uses additive user and movie weights without user–movie interaction terms,
+            meaning its relative ranking is identical across users. Matrix Factorization (SVD) learns 20 latent preference factors
+            strictly from training ratings to tailor rankings per user profile.
+          </span>
+        </div>
+
+        <div id="foryou-grid" class="rec-grid"></div>
+      </section>
+
+      <!-- TAB 3: DATA & INSIGHTS -->
+      <section id="panel-insights" class="ws-panel is-hidden" role="tabpanel">
+        <div class="panel-header">
+          <div>
+            <h2>Dataset Overview &amp; Exploratory Insights</h2>
+            <p class="muted">
+              Computed directly from validated local MovieLens <code>latest-small</code> CSV files. Every chart includes a toggleable data table.
+            </p>
+          </div>
+        </div>
+        <div id="insights-content"></div>
+      </section>
+
+      <!-- TAB 4: MODEL EVALUATION -->
+      <section id="panel-evaluation" class="ws-panel is-hidden" role="tabpanel">
+        <div class="panel-header">
+          <div>
+            <h2>Model Training, Splits &amp; Evaluation</h2>
+            <p class="muted">
+              All models are fitted strictly on training partitions before evaluation. Primary metrics use the 80/20 random rating-level split (seed 42);
+              temporal and cold-user benchmarks are reported separately.
+            </p>
+          </div>
+        </div>
+        <div id="evaluation-content"></div>
+      </section>
+
+      <!-- TAB 5: ABOUT & SCOPE -->
+      <section id="panel-about" class="ws-panel is-hidden" role="tabpanel">
+        <div class="panel-header">
+          <div>
+            <h2>Methodology, Truth Statement &amp; Scope</h2>
+            <p class="muted">Transparent academic scope, data definitions, and limitations for CineRate Phase 1.</p>
+          </div>
+        </div>
+
+        <div class="truth-callout">
+          <strong>Phase 1 Truth Statement</strong>
+          <p>
+            CineRate trains and evaluates regression and matrix-factorization models on historical ratings from GroupLens
+            <strong>MovieLens latest-small</strong>. It does <strong>not</strong> scrape IMDb, fetch live IMDb ratings, authenticate
+            real user accounts, or claim commercial recommendation scale. IMDb IDs from <code>links.csv</code> serve strictly as
+            external title lookup links.
+          </p>
+        </div>
+
+        <div class="about-grid">
+          <div class="card">
+            <h3>1. Collection &amp; Validation</h3>
+            <p class="muted">Loads <code>ratings.csv</code>, <code>movies.csv</code>, <code>links.csv</code>, and <code>tags.csv</code>; checks schemas, 0.5–5.0 star bounds, deduplicates movies, and computes a SHA-256 dataset fingerprint.</p>
+          </div>
+          <div class="card">
+            <h3>2. Leak-Free Featurization</h3>
+            <p class="muted">Creates the 80/20 train/test split before fitting scalers, one-hot encoders, leave-one-out history averages, or SVD latent factors.</p>
+          </div>
+          <div class="card">
+            <h3>3. Multi-Model Suite</h3>
+            <p class="muted">Compares Global Mean Baseline, Ridge Regression, Random Forest Regressor, and Regularized Biased Matrix Factorization (SVD via ALS).</p>
+          </div>
+          <div class="card">
+            <h3>4. Honest Secondary Splits</h3>
+            <p class="muted">Evaluates chronological (<code>temporal_80_20</code>) and held-out user (<code>cold_user_80_20</code>) splits separately so interpolation performance is never mistaken for cold-start generalization.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Distinguishing Rating Terms</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Term in UI</th>
+                  <th>What It Actually Is</th>
+                  <th>What It Is Not</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Model Estimate</strong></td>
+                  <td>Predicted 0.5–5.0 rating output by SVD, Ridge, RF, or Baseline.</td>
+                  <td>Not a guaranteed opinion or live external review score.</td>
+                </tr>
+                <tr>
+                  <td><strong>Historical MovieLens Rating</strong></td>
+                  <td>Observed rating by the selected anonymous MovieLens user (when available), labeled with train vs held-out partition status.</td>
+                  <td>Not an independent test observation if it came from the training partition.</td>
+                </tr>
+                <tr>
+                  <td><strong>Community Average</strong></td>
+                  <td>Arithmetic mean across all MovieLens <code>latest-small</code> ratings for that movie.</td>
+                  <td>Not a live IMDb or Rotten Tomatoes rating.</td>
+                </tr>
+                <tr>
+                  <td><strong>IMDb Title Link</strong></td>
+                  <td>External link built from MovieLens <code>links.csv</code> <code>imdbId</code> mapping.</td>
+                  <td>No IMDb pages are scraped or fetched.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Dataset Citation</h3>
+          <p class="muted">
+            Harper, F. M., &amp; Konstan, J. A. (2015). <em>The MovieLens Datasets: History and Context.</em>
+            ACM Transactions on Interactive Intelligent Systems (TiiS), 5(4). https://doi.org/10.1145/2827872
+          </p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Quick Profile Modal from Hero Nav -->
+  <dialog id="profile-modal" class="profile-modal" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modal-title">Select MovieLens User Profile</h3>
+        <button type="button" class="modal-close" id="modal-close-btn" aria-label="Close">✕</button>
+      </div>
+      <p class="muted">MovieLens IDs (1–610) are anonymised historical dataset profiles used to explore personalised predictions and 3D poster SVD scores.</p>
+      <label class="modal-field">
+        <span>Active User ID</span>
+        <select id="modal-user-select"></select>
+      </label>
+      <div id="modal-featured-users" class="quick-picks"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-primary" id="modal-apply-btn">Apply Profile</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="/static/hero.js"></script>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

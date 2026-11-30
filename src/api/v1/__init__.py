@@ -1,0 +1,1 @@
+"""CineRate v1 REST endpoints."""

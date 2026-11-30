@@ -1,0 +1,1 @@
+"""CineRate typed domain contracts and API schemas."""

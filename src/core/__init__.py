@@ -1,0 +1,1 @@
+"""CineRate core configuration, errors, and logging."""

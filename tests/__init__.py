@@ -1,0 +1,1 @@
+"""CineRate automated test suite."""

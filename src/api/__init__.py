@@ -1,0 +1,1 @@
+"""CineRate FastAPI web & API layer."""

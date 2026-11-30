@@ -1,0 +1,544 @@
+{
+  "sheet_width": 2336,
+  "sheet_height": 1744,
+  "order": [
+    0,
+    22,
+    5,
+    30,
+    9,
+    13,
+    26,
+    2,
+    19,
+    11,
+    33,
+    7,
+    15,
+    24,
+    4,
+    28,
+    17,
+    21,
+    1,
+    31,
+    14,
+    8,
+    25,
+    35,
+    3,
+    18,
+    10,
+    29,
+    16,
+    23,
+    6,
+    34
+  ],
+  "posters": [
+    {
+      "index": 0,
+      "sheet": "A",
+      "box": [
+        8,
+        8,
+        380,
+        570
+      ],
+      "spine_color": "#224359",
+      "movie_id": 318,
+      "title_short": "THE SHAWSHANK REDEMPTION",
+      "year": 1994
+    },
+    {
+      "index": 1,
+      "sheet": "A",
+      "box": [
+        396,
+        8,
+        380,
+        570
+      ],
+      "spine_color": "#113b26",
+      "movie_id": 2571,
+      "title_short": "THE MATRIX",
+      "year": 1999
+    },
+    {
+      "index": 2,
+      "sheet": "A",
+      "box": [
+        784,
+        8,
+        380,
+        570
+      ],
+      "spine_color": "#b82622",
+      "movie_id": 296,
+      "title_short": "PULP FICTION",
+      "year": 1994
+    },
+    {
+      "index": 3,
+      "sheet": "A",
+      "box": [
+        1172,
+        8,
+        380,
+        570
+      ],
+      "spine_color": "#2e4d66",
+      "movie_id": 79132,
+      "title_short": "INCEPTION",
+      "year": 2010
+    },
+    {
+      "index": 4,
+      "sheet": "A",
+      "box": [
+        1560,
+        8,
+        380,
+        570
+      ],
+      "spine_color": "#1a2538",
+      "movie_id": 109487,
+      "title_short": "INTERSTELLAR",
+      "year": 2014
+    },
+    {
+      "index": 5,
+      "sheet": "A",
+      "box": [
+        1948,
+        8,
+        380,
+        570
+      ],
+      "spine_color": "#a63a2b",
+      "movie_id": 5618,
+      "title_short": "SPIRITED AWAY",
+      "year": 2001
+    },
+    {
+      "index": 6,
+      "sheet": "A",
+      "box": [
+        8,
+        587,
+        380,
+        570
+      ],
+      "spine_color": "#1c1412",
+      "movie_id": 858,
+      "title_short": "THE GODFATHER",
+      "year": 1972
+    },
+    {
+      "index": 7,
+      "sheet": "A",
+      "box": [
+        396,
+        587,
+        380,
+        570
+      ],
+      "spine_color": "#c73e6a",
+      "movie_id": 2959,
+      "title_short": "FIGHT CLUB",
+      "year": 1999
+    },
+    {
+      "index": 8,
+      "sheet": "A",
+      "box": [
+        784,
+        587,
+        380,
+        570
+      ],
+      "spine_color": "#1f3347",
+      "movie_id": 58559,
+      "title_short": "THE DARK KNIGHT",
+      "year": 2008
+    },
+    {
+      "index": 9,
+      "sheet": "A",
+      "box": [
+        1172,
+        587,
+        380,
+        570
+      ],
+      "spine_color": "#2c78bf",
+      "movie_id": 1,
+      "title_short": "TOY STORY",
+      "year": 1995
+    },
+    {
+      "index": 10,
+      "sheet": "A",
+      "box": [
+        1560,
+        587,
+        380,
+        570
+      ],
+      "spine_color": "#293452",
+      "movie_id": 541,
+      "title_short": "BLADE RUNNER",
+      "year": 1982
+    },
+    {
+      "index": 11,
+      "sheet": "A",
+      "box": [
+        1948,
+        587,
+        380,
+        570
+      ],
+      "spine_color": "#c9b997",
+      "movie_id": 356,
+      "title_short": "FORREST GUMP",
+      "year": 1994
+    },
+    {
+      "index": 12,
+      "sheet": "A",
+      "box": [
+        8,
+        1166,
+        380,
+        570
+      ],
+      "spine_color": "#b5632a",
+      "movie_id": 260,
+      "title_short": "STAR WARS A NEW HOPE",
+      "year": 1977
+    },
+    {
+      "index": 13,
+      "sheet": "A",
+      "box": [
+        396,
+        1166,
+        380,
+        570
+      ],
+      "spine_color": "#a8241c",
+      "movie_id": 480,
+      "title_short": "JURASSIC PARK",
+      "year": 1993
+    },
+    {
+      "index": 14,
+      "sheet": "A",
+      "box": [
+        784,
+        1166,
+        380,
+        570
+      ],
+      "spine_color": "#13261d",
+      "movie_id": 1214,
+      "title_short": "ALIEN",
+      "year": 1979
+    },
+    {
+      "index": 15,
+      "sheet": "A",
+      "box": [
+        1172,
+        1166,
+        380,
+        570
+      ],
+      "spine_color": "#40362a",
+      "movie_id": 47,
+      "title_short": "SE7EN",
+      "year": 1995
+    },
+    {
+      "index": 16,
+      "sheet": "A",
+      "box": [
+        1560,
+        1166,
+        380,
+        570
+      ],
+      "spine_color": "#12141f",
+      "movie_id": 924,
+      "title_short": "2001: A SPACE ODYSSEY",
+      "year": 1968
+    },
+    {
+      "index": 17,
+      "sheet": "A",
+      "box": [
+        1948,
+        1166,
+        380,
+        570
+      ],
+      "spine_color": "#315c7a",
+      "movie_id": 7361,
+      "title_short": "ETERNAL SUNSHINE",
+      "year": 2004
+    },
+    {
+      "index": 18,
+      "sheet": "B",
+      "box": [
+        8,
+        8,
+        380,
+        570
+      ],
+      "spine_color": "#24422a",
+      "movie_id": 4993,
+      "title_short": "THE LORD OF THE RINGS",
+      "year": 2001
+    },
+    {
+      "index": 19,
+      "sheet": "B",
+      "box": [
+        396,
+        8,
+        380,
+        570
+      ],
+      "spine_color": "#cf7c90",
+      "movie_id": 109374,
+      "title_short": "THE GRAND BUDAPEST HOTEL",
+      "year": 2014
+    },
+    {
+      "index": 20,
+      "sheet": "B",
+      "box": [
+        784,
+        8,
+        380,
+        570
+      ],
+      "spine_color": "#e0dbd0",
+      "movie_id": 593,
+      "title_short": "SILENCE OF THE LAMBS",
+      "year": 1991
+    },
+    {
+      "index": 21,
+      "sheet": "B",
+      "box": [
+        1172,
+        8,
+        380,
+        570
+      ],
+      "spine_color": "#3a3632",
+      "movie_id": 912,
+      "title_short": "CASABLANCA",
+      "year": 1942
+    },
+    {
+      "index": 22,
+      "sheet": "B",
+      "box": [
+        1560,
+        8,
+        380,
+        570
+      ],
+      "spine_color": "#6b1815",
+      "movie_id": 1213,
+      "title_short": "GOODFELLAS",
+      "year": 1990
+    },
+    {
+      "index": 23,
+      "sheet": "B",
+      "box": [
+        1948,
+        8,
+        380,
+        570
+      ],
+      "spine_color": "#2b2b2b",
+      "movie_id": 527,
+      "title_short": "SCHINDLER'S LIST",
+      "year": 1993
+    },
+    {
+      "index": 24,
+      "sheet": "B",
+      "box": [
+        8,
+        587,
+        380,
+        570
+      ],
+      "spine_color": "#215e3e",
+      "movie_id": 4973,
+      "title_short": "AM\u00c9LIE",
+      "year": 2001
+    },
+    {
+      "index": 25,
+      "sheet": "B",
+      "box": [
+        396,
+        587,
+        380,
+        570
+      ],
+      "spine_color": "#c94d29",
+      "movie_id": 903,
+      "title_short": "VERTIGO",
+      "year": 1958
+    },
+    {
+      "index": 26,
+      "sheet": "B",
+      "box": [
+        784,
+        587,
+        380,
+        570
+      ],
+      "spine_color": "#997324",
+      "movie_id": 112552,
+      "title_short": "WHIPLASH",
+      "year": 2014
+    },
+    {
+      "index": 27,
+      "sheet": "B",
+      "box": [
+        1172,
+        587,
+        380,
+        570
+      ],
+      "spine_color": "#b84a16",
+      "movie_id": 122882,
+      "title_short": "MAD MAX: FURY ROAD",
+      "year": 2015
+    },
+    {
+      "index": 28,
+      "sheet": "B",
+      "box": [
+        1560,
+        587,
+        380,
+        570
+      ],
+      "spine_color": "#5e6b73",
+      "movie_id": 164179,
+      "title_short": "ARRIVAL",
+      "year": 2016
+    },
+    {
+      "index": 29,
+      "sheet": "B",
+      "box": [
+        1948,
+        587,
+        380,
+        570
+      ],
+      "spine_color": "#cf4836",
+      "movie_id": 106920,
+      "title_short": "HER",
+      "year": 2013
+    },
+    {
+      "index": 30,
+      "sheet": "B",
+      "box": [
+        8,
+        1166,
+        380,
+        570
+      ],
+      "spine_color": "#8f2563",
+      "movie_id": 88129,
+      "title_short": "DRIVE",
+      "year": 2011
+    },
+    {
+      "index": 31,
+      "sheet": "B",
+      "box": [
+        396,
+        1166,
+        380,
+        570
+      ],
+      "spine_color": "#7a6b58",
+      "movie_id": 4226,
+      "title_short": "MEMENTO",
+      "year": 2000
+    },
+    {
+      "index": 32,
+      "sheet": "B",
+      "box": [
+        784,
+        1166,
+        380,
+        570
+      ],
+      "spine_color": "#3d8cb8",
+      "movie_id": 68954,
+      "title_short": "UP",
+      "year": 2009
+    },
+    {
+      "index": 33,
+      "sheet": "B",
+      "box": [
+        1172,
+        1166,
+        380,
+        570
+      ],
+      "spine_color": "#3a3278",
+      "movie_id": 164909,
+      "title_short": "LA LA LAND",
+      "year": 2016
+    },
+    {
+      "index": 34,
+      "sheet": "B",
+      "box": [
+        1560,
+        1166,
+        380,
+        570
+      ],
+      "spine_color": "#8c5619",
+      "movie_id": 111,
+      "title_short": "TAXI DRIVER",
+      "year": 1976
+    },
+    {
+      "index": 35,
+      "sheet": "B",
+      "box": [
+        1948,
+        1166,
+        380,
+        570
+      ],
+      "spine_color": "#b0874f",
+      "movie_id": 1252,
+      "title_short": "CHINATOWN",
+      "year": 1974
+    }
+  ]
+}
